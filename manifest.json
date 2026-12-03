@@ -10,14 +10,16 @@
   "lang": "en-GB",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "cat-icon-192.webp",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/webp",
+      "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "cat-icon-512.webp",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/webp",
+      "purpose": "any"
     }
   ],
   "shortcuts": [
@@ -26,8 +28,10 @@
       "url": "./index.html?watch=1",
       "icons": [
         {
-          "src": "icon-192.png",
-          "sizes": "192x192"
+          "src": "cat-icon-192.webp",
+          "sizes": "192x192",
+          "type": "image/webp",
+          "purpose": "any"
         }
       ]
     }
