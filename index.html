@@ -152,6 +152,8 @@ body:not(.locked):not(.watchmode) #app[data-page=progress]>section:nth-of-type(2
 .desk-brand-mark{overflow:hidden;background:#173c32}.desk-brand-mark img{display:block;width:100%;height:100%;object-fit:cover}.loginBrand{display:flex;align-items:center;gap:12px}.login-logo{border-radius:18px;object-fit:cover;flex-shrink:0}.mobile-brand-logo{vertical-align:middle;object-fit:cover;border-radius:9px;margin-right:8px}@media(max-width:420px){.mobile-brand-logo{width:27px;height:27px;margin-right:5px}header h1{font-size:21px}}@media(max-width:260px){.mobile-brand-logo{width:22px;height:22px;margin-right:3px}.login-logo{width:48px;height:48px}.loginBrand{font-size:27px}}
 
 /* V8: compact desktop chrome and touch-first mobile experience. */
+#mobileTimerStrip[hidden]{display:none!important}
+
 .mobile-only{display:none!important}
 #syncHeader{display:none!important}
 .header-settings{position:relative}
@@ -174,7 +176,7 @@ body:not(.locked):not(.watchmode) header h1>span{margin-left:1px}
 body:not(.locked):not(.watchmode) header .header-actions{max-width:none;flex-wrap:nowrap;gap:5px}
 body:not(.locked):not(.watchmode) header .header-action-label{display:none}
 body:not(.locked):not(.watchmode) header .header-actions button{padding:0;width:42px;height:42px;min-height:42px;display:grid;place-items:center;border-radius:12px;background:#fff;border:1px solid #dce6da;color:#285a44}
-body:not(.locked):not(.watchmode) .header-glyph{width:21px;height:21px;line-height:0}
+body:not(.locked):not(.watchmode) header .header-glyph{display:block!important;width:21px;height:21px;line-height:0}
 .header-glyph svg{width:100%;height:100%;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
 body:not(.locked):not(.watchmode) main#app{max-width:700px;margin:auto;padding:22px 15px calc(104px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;min-width:0}
 body:not(.locked):not(.watchmode) main#app>*{min-width:0}
@@ -216,6 +218,7 @@ body:not(.locked):not(.watchmode) .desktop-nav-label{display:none!important}
 body:not(.locked):not(.watchmode) #notice{bottom:calc(87px + env(safe-area-inset-bottom,0px));z-index:45;max-width:calc(100% - 28px);width:max-content}
 body:not(.locked):not(.watchmode).mobile-timer-visible #notice{bottom:calc(148px + env(safe-area-inset-bottom,0px))}
 body:not(.locked):not(.watchmode).mobile-timer-visible main#app{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
+body:not(.locked):not(.watchmode) #mobileTimerStrip[hidden]{display:none!important}
 body:not(.locked):not(.watchmode) #mobileTimerStrip:not([hidden]){display:flex!important;position:fixed;z-index:29;bottom:calc(77px + env(safe-area-inset-bottom,0px));left:12px;right:12px;max-width:676px;margin:auto;background:#234d3b;color:#fff;border-radius:14px;padding:8px 10px;align-items:center;gap:10px;box-shadow:0 5px 18px #183b2830}
 #mobileTimerStrip .mobile-strip-open{flex:1;min-width:0;text-align:left;color:#fff;background:none;border:none;padding:3px 6px;min-height:43px}
 #mobileTimerStrip .mobile-strip-open span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#d4e4d2}
