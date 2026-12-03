@@ -3,7 +3,153 @@
 :root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header,main,nav{max-width:780px}header{gap:8px}header h1{font-size:27px}h2{font-size:24px}section{padding:19px}button{min-height:42px}button.small{min-height:34px}nav{z-index:5}nav button{min-width:0;font-size:10px}nav b{font-size:21px}input[type=checkbox]{width:19px;height:19px;accent-color:var(--green);flex:none}label.checklabel{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:500;margin:12px 0}.two,.three,.stats,.tiers{display:grid;gap:10px}.two,.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.three,.tiers{grid-template-columns:repeat(3,minmax(0,1fr))}.stats{margin:12px 0 20px}.stats>div,.tiers>div{background:#f3f6f2;border:1px solid #e5eae3;border-radius:12px;padding:12px}.stats strong,.tiers strong{display:block;font-size:23px;margin:5px 0;letter-spacing:-.6px}.tiers strong{font-size:15px}.journal{border-top:1px solid #e4ebe3;padding:14px 0;margin-top:8px;overflow-wrap:anywhere}.journal .journal{padding-left:10px;border-left:2px solid #e4ebe3}.measure-edit{padding:13px;background:#f4f7f3;border:1px solid #e1e8df;border-radius:14px;margin:10px 0}.recommend{margin-top:14px;padding:16px;background:#edf3ec;border-radius:16px;border:1px solid #dce7dc}.recommend h2{margin:8px 0;font-size:22px}.pre{white-space:pre-wrap}.routine-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;margin:10px 0}.daycell{border-radius:7px;padding:7px;background:#edf1ec;color:#61766a}.daycell.filled{background:#5d8e70;color:#fff}.energybars>div{display:flex;align-items:center;gap:8px;margin:5px 0}.energybars small{min-width:18px}.sync-status{font-size:13px;font-weight:600;color:#245c49}.watchmode header{padding:8px 10px}.watchmode header .row{gap:3px}.watchmode header h1{font-size:18px}.watchmode header #syncHeader{display:none}.watchmode main{padding:4px 12px 20px;max-width:360px}.watchmode section{padding:12px;border-radius:14px}.watchmode .timer{font-size:48px;letter-spacing:-2px;margin:10px 0}.watchmode .wide{margin-bottom:6px}.watchmode .two{grid-template-columns:1fr}.task span{min-width:0;overflow-wrap:anywhere}.picker-results{max-height:320px}.picker-option{padding:14px 9px}.picker-option:hover{background:#edf3ec}input[type=range]{width:100%;min-height:27px}textarea{min-height:60px}#notice{z-index:10}.pill{display:inline-block;margin:3px 2px}details summary{padding:7px 0}@media(max-width:420px){header{padding:16px 12px 8px}header h1{font-size:24px}header .row{gap:4px}header #syncHeader{display:none}main{padding:8px 12px 95px}section{padding:15px;border-radius:16px}nav button{font-size:9px;padding:9px 1px}nav b{font-size:19px}.task{flex-wrap:wrap}.task span{flex:1 1 140px}.stats strong{font-size:20px}.timer{font-size:56px}.three{gap:6px}.three input{padding:9px 5px}.tiers>div{padding:8px}.tiers strong{font-size:13px}}@media(max-width:260px){header .row button{font-size:10px;padding:4px 6px}.watchmode main{padding:4px 8px}.watchmode section{padding:8px}.watchmode .timer{font-size:38px}.watchmode button{padding:7px;font-size:11px}.watchmode .row{gap:4px}.watchmode h2{font-size:18px}} 
 
 header .header-actions{justify-content:flex-end}#helpDialog{width:min(620px,calc(100% - 24px));max-height:calc(100dvh - 36px);padding:0;border:1px solid #d7e1d9;border-radius:20px;color:#18352d;background:#f3f5f0;box-shadow:0 18px 70px #173c3238;overflow:auto}#helpDialog::backdrop{background:#173c3266}#helpDialog .help-head{position:sticky;top:0;background:#f3f5f0;padding:16px 18px 10px;z-index:1;border-bottom:1px solid #dce5dc}#helpDialog .help-body{padding:0 18px 18px}#helpDialog h2{margin:0;font-size:21px}#helpDialog section{margin:10px 0;padding:15px}#helpDialog .help-tabs{display:flex;gap:7px;margin-top:12px}#helpDialog .help-tabs button{flex:1}#helpDialog .help-guide{display:grid;gap:0}#helpDialog .help-item{padding:11px 0;border-bottom:1px solid #e4ebe3}#helpDialog .help-item:last-child{border:0}#helpDialog .help-item p{margin:4px 0 0;font-size:14px}#helpDialog .feedback-text{white-space:pre-wrap;overflow-wrap:anywhere;color:#18352d}#helpDialog .feedback-meta{display:block;margin:4px 0}#helpDialog .feedback-area{display:flex;flex-wrap:wrap;gap:5px}#helpDialog .feedback-area button{font-size:12px;min-height:34px;padding:6px 9px}#helpDialog .feedback-state{margin-left:auto}#helpDialog [hidden]{display:none!important}#helpDialog .feedback-notice{min-height:18px;margin:7px 0 0;font-size:13px;color:#245c49}header .help-button{white-space:nowrap} @media(max-width:420px){header .header-actions{max-width:65%}header .header-actions button{font-size:12px;padding:6px 8px}#helpDialog .help-head{padding:13px 12px 10px}#helpDialog .help-body{padding:0 12px 12px}}@media(max-width:260px){header .header-actions{max-width:70%}header .header-actions button{font-size:10px;padding:4px 6px}#helpDialog{width:calc(100% - 8px);max-height:calc(100dvh - 8px);border-radius:12px}#helpDialog .help-tabs button{font-size:10px;padding:5px}}
-[hidden]{display:none!important}body.locked header,body.locked nav{display:none!important}body.locked main{max-width:460px;padding-top:12vh} .loginBrand{font-size:36px;letter-spacing:-1.5px;font-weight:700;margin-bottom:16px}.loginError{color:#a33;overflow-wrap:anywhere} .loginCard{padding:26px}.loginCard button{margin-top:16px}</style></head><body class="locked"><header><div><h1>PeshPlan<span style="color:#78a78a">.</span></h1></div><div class="row header-actions"><small id="syncHeader" aria-live="polite">Local</small><button class="small" onclick="quickIdea()" aria-label="Capture an idea">+ Idea</button><button class="small" onclick="go('settings')">Settings</button><button class="small help-button" onclick="openHelp()" aria-haspopup="dialog">? How to use</button></div></header><main id="app"></main><nav id="nav"></nav><div id="notice" role="status"></div>
+[hidden]{display:none!important}body.locked header,body.locked nav{display:none!important}body.locked main{max-width:460px;padding-top:12vh} .loginBrand{font-size:36px;letter-spacing:-1.5px;font-weight:700;margin-bottom:16px}.loginError{color:#a33;overflow-wrap:anywhere} .loginCard{padding:26px}.loginCard button{margin-top:16px}
+/* PeshPlan desktop workspace. Mobile and compact watch layouts retain the original rules. */
+.desktop-only{display:none!important}
+.desk-library-grid{display:contents}
+@media(min-width:1000px){
+body:not(.locked):not(.watchmode){--desk-sidebar:238px;--desk-paper:#fff;--desk-bg:#f1f4f0;--desk-ink:#1b342c;--desk-muted:#687d71;--desk-border:#dce6dd;--desk-accent:#2d7357;background:var(--desk-bg);color:var(--desk-ink);min-height:100vh;font-size:14px;line-height:1.55}
+body:not(.locked):not(.watchmode) .desktop-only{display:revert!important}
+body:not(.locked):not(.watchmode) header{max-width:none;margin:0 0 0 var(--desk-sidebar);position:sticky;top:0;height:76px;padding:0 34px;background:#f1f4f0f2;backdrop-filter:blur(12px);border-bottom:1px solid var(--desk-border);z-index:12;gap:14px}
+body:not(.locked):not(.watchmode) header>div:first-child{display:none}
+body:not(.locked):not(.watchmode) header .header-actions{margin-left:auto;gap:8px;flex-wrap:nowrap}
+body:not(.locked):not(.watchmode) header #syncHeader{display:inline-flex;align-items:center;gap:7px;background:#e3ede4;border:1px solid #cbded0;border-radius:100px;padding:7px 12px;color:#245c49;font-size:11px;font-weight:650;white-space:nowrap;margin-right:6px}
+body:not(.locked):not(.watchmode) header #syncHeader:before{content:"";height:7px;width:7px;border-radius:50%;background:#4e9973}
+body:not(.locked):not(.watchmode) .desk-topline{display:flex!important;flex-direction:column;line-height:1.25}
+.desk-topline span{font-size:10px;text-transform:uppercase;font-weight:750;letter-spacing:1.5px;color:#688074}
+.desk-topline strong{font-size:17px;letter-spacing:-.35px;color:#203e32;margin-top:4px}
+body:not(.locked):not(.watchmode) #nav{position:fixed;inset:0 auto 0 0;width:var(--desk-sidebar);height:100dvh;max-width:none;display:flex!important;flex-direction:column;justify-content:flex-start;align-items:stretch;overflow:auto;border:0;border-radius:0;padding:27px 15px 20px;background:linear-gradient(162deg,#173d32 0%,#16362e 56%,#112e27 100%);color:white;z-index:20;gap:5px;box-shadow:5px 0 25px #173c3208}
+body:not(.locked):not(.watchmode) #nav .desk-brand{display:flex!important;align-items:center;gap:11px;padding:5px 8px 28px}
+.desk-brand-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:#d4ead6;color:#1d4d39;font-weight:800;font-size:27px;letter-spacing:-2px}
+.desk-brand strong{display:block;font-size:23px;letter-spacing:-1px;color:#fff;line-height:1.15}
+.desk-brand small{font-size:10px;color:#b8d1c2;letter-spacing:.7px}
+body:not(.locked):not(.watchmode) #nav .desk-nav-caption{display:block!important;color:#96b8a5;letter-spacing:1.7px;font-size:10px;font-weight:700;text-transform:uppercase;padding:4px 12px 7px}
+body:not(.locked):not(.watchmode) #nav>button{width:100%;flex:0 0 auto;text-align:left;display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid transparent;border-radius:10px;background:transparent;color:#cae1d2;font-size:14px;font-weight:550;min-height:47px;white-space:nowrap;transition:background .15s,color .15s}
+body:not(.locked):not(.watchmode) #nav>button b{display:none}
+body:not(.locked):not(.watchmode) #nav>button:hover{background:#ffffff12;color:white}
+body:not(.locked):not(.watchmode) #nav>button.active{background:#d3e8d5;border-color:#d3e8d5;color:#183c2e;font-weight:750;box-shadow:0 5px 14px #102b2333}
+body:not(.locked):not(.watchmode) #nav .desk-nav-icon{display:inline-flex!important;width:21px;height:21px;flex:0 0 21px}
+.desk-nav-icon svg,.desk-icon svg{width:100%;height:100%;display:block}
+body:not(.locked):not(.watchmode) #nav .desk-nav-bottom{display:flex!important;flex-direction:column;gap:8px;margin-top:auto;padding:18px 3px 0}
+.desk-nav-status{padding:14px;border:1px solid #ffffff22;background:#ffffff0b;border-radius:13px;display:grid;gap:6px}
+.desk-nav-status small{color:#b7d0bf;font-size:11px}
+.desk-nav-status strong{color:#fff;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.desk-nav-status button{background:#ffffff12;color:#e0f0e4;border-color:#ffffff20;font-size:12px;min-height:34px}
+.desk-nav-footer{color:#95b3a2;font-size:10px;letter-spacing:.5px;padding-left:9px}
+body:not(.locked):not(.watchmode) main#app{max-width:1680px;margin:0 0 0 var(--desk-sidebar);padding:29px 34px 45px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:start}
+body:not(.locked):not(.watchmode) main#app>*{grid-column:1/-1;min-width:0}
+body:not(.locked):not(.watchmode) main#app>h2{font-size:34px;font-weight:720;letter-spacing:-1.45px;line-height:1.1;margin:0 0 2px;color:#18372b}
+body:not(.locked):not(.watchmode) main#app>small:first-child{font-weight:650;text-transform:uppercase;letter-spacing:1.3px;font-size:11px;margin-bottom:-15px;color:#718779}
+body:not(.locked):not(.watchmode) main#app>section{margin:0;min-width:0;padding:24px;border-radius:16px;background:#fff;border:1px solid var(--desk-border);box-shadow:0 4px 16px #203b2e06}
+body:not(.locked):not(.watchmode) main#app h3{font-size:17px;line-height:1.3;letter-spacing:-.25px;margin-bottom:15px;font-weight:720;color:#244538}
+body:not(.locked):not(.watchmode) main#app p{color:#677b70}
+body:not(.locked):not(.watchmode) main#app small{font-size:12px}
+body:not(.locked):not(.watchmode) button{transition:background .14s,border-color .14s,transform .14s;border-color:#d3dfd5;border-radius:9px}
+body:not(.locked):not(.watchmode) button:not(:disabled):hover{border-color:#8eb49b;background:#eff5ef}
+body:not(.locked):not(.watchmode) button.primary:not(:disabled):hover,body:not(.locked):not(.watchmode) button.active:not(:disabled):hover{background:#1c503c;color:white;border-color:#1c503c}
+body:not(.locked):not(.watchmode) main input:not([type=range]):not([type=checkbox]),body:not(.locked):not(.watchmode) main select,body:not(.locked):not(.watchmode) main textarea{background:#f8faf7;border:1px solid #d9e5da;border-radius:9px;padding:11px 12px}
+body:not(.locked):not(.watchmode) main label{color:#536e5e;font-size:12px;font-weight:650}
+body:not(.locked):not(.watchmode) main .recommend{padding:20px;margin:12px 0 0;background:linear-gradient(120deg,#eaf4e9,#f1f7ec);border-color:#d3e7d3;border-radius:12px}
+body:not(.locked):not(.watchmode) main .recommend h2{font-size:26px;margin:10px 0;color:#224735;letter-spacing:-.7px}
+body:not(.locked):not(.watchmode) main .stats{gap:12px}
+body:not(.locked):not(.watchmode) main .stats>div{background:#f6f9f5;border-color:#e3ebe2;padding:15px}
+body:not(.locked):not(.watchmode) main .bar{height:9px;background:#e6eee4}
+body:not(.locked):not(.watchmode) main .bar i{background:linear-gradient(90deg,#438366,#88b88f)}
+body:not(.locked):not(.watchmode) #notice{bottom:24px;left:calc(50% + var(--desk-sidebar)/2);z-index:40;box-shadow:0 8px 22px #173c3233}
+body:not(.locked):not(.watchmode) .desk-kpis{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.desk-kpi{background:#fff;border:1px solid #dce6dd;border-radius:14px;min-width:0;padding:17px 18px;display:grid;grid-template-columns:1fr 36px;gap:7px;box-shadow:0 3px 12px #203b2e05}
+.desk-kpi .desk-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#e9f3e8;color:#337354;padding:9px;grid-column:2;grid-row:1/3}
+.desk-kpi span{font-size:11px;color:#658070;font-weight:650;white-space:normal}
+.desk-kpi strong{font-size:29px;color:#1e4434;line-height:1.05;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.desk-kpi small{grid-column:1/-1;color:#718579!important;font-size:11px!important}
+body:not(.locked):not(.watchmode) #app[data-page=today]>small:first-child{order:-3}
+body:not(.locked):not(.watchmode) #app[data-page=today]>h2{order:-2}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-kpis{order:-1}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-priorities{grid-column:span 7;order:1;align-self:stretch}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-focus-preview{display:flex!important;flex-direction:column;grid-column:span 5;order:2;align-self:stretch;background:linear-gradient(140deg,#1c4b3a,#173b31 75%);border-color:#1a4837;color:#f2f8ef;position:relative;overflow:hidden}
+.desk-focus-preview:after{content:"";position:absolute;right:-55px;top:-82px;width:220px;height:220px;border:1px solid #ffffff12;border-radius:50%;box-shadow:0 0 0 30px #ffffff07,0 0 0 61px #ffffff05;pointer-events:none}
+body:not(.locked):not(.watchmode) #app .desk-focus-preview h3{color:#e0efdf;position:relative;z-index:1}
+body:not(.locked):not(.watchmode) #app .desk-focus-preview p,body:not(.locked):not(.watchmode) #app .desk-focus-preview small{color:#b9d8c5}
+.desk-focus-preview .desk-clock{font-size:clamp(41px,5vw,76px);font-weight:650;line-height:1.1;letter-spacing:-3px;margin:8px 0;font-variant-numeric:tabular-nums;position:relative;z-index:1}
+.desk-focus-preview .desk-focus-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:12px;position:relative;z-index:1}
+body:not(.locked):not(.watchmode) #app .desk-focus-preview button{background:#daedd8;border-color:#daedd8;color:#1c4634}
+body:not(.locked):not(.watchmode) #app .desk-focus-preview button:hover{background:#fff;color:#1c4634}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-suggestion{grid-column:span 8;order:3;align-self:stretch}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-energy{grid-column:span 4;order:4;align-self:stretch;display:flex;flex-direction:column}
+.desk-energy input[type=range]{margin-top:24px!important}
+.desk-energy .center strong{font-size:44px!important;color:#28563e}
+.desk-energy .row.between{margin-top:14px}
+.desk-energy-guide{display:flex!important;justify-content:space-between;color:#7d9080;font-size:10px;margin-top:6px}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-week-chart{display:block!important;grid-column:span 7;order:5;align-self:stretch}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-weekly{grid-column:span 5;order:6;align-self:stretch}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-resume{grid-column:span 7;order:7}
+body:not(.locked):not(.watchmode) #app[data-page=today]>.desk-active-goals{grid-column:span 5;order:8}
+.desk-week-bars{height:160px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin:15px 0 0;align-items:end}
+.desk-week-col{height:100%;display:grid;grid-template-rows:1fr auto;gap:7px;text-align:center;min-width:0}
+.desk-week-track{display:flex;align-items:flex-end;justify-content:center;position:relative;background:#f2f6f1;border-radius:8px;overflow:hidden}
+.desk-week-track i{display:block;background:linear-gradient(0deg,#377c59,#95c39c);width:100%;border-radius:7px 7px 0 0;min-height:3px}
+.desk-week-track.future i{background:#dfe7de}
+.desk-week-track.zero i{background:#c6d7c6}
+.desk-week-track span{position:absolute;top:7px;left:0;right:0;color:#395d47;font-size:11px;font-weight:650}
+.desk-week-col small{font-size:11px;color:#677e70}
+.desk-week-col.today small{font-weight:800;color:#245c49}
+.desk-eyebrow{letter-spacing:1.1px;text-transform:uppercase;font-size:10px!important;font-weight:700;color:#819685!important}
+body:not(.locked):not(.watchmode) #app[data-page=focus]>.desk-focus-main{grid-column:span 7;align-self:stretch}
+body:not(.locked):not(.watchmode) #app[data-page=focus]>.desk-focus-details{grid-column:span 5;align-self:stretch}
+body:not(.locked):not(.watchmode) #app[data-page=focus] .timer{width:min(100%,280px);aspect-ratio:1;display:grid;place-items:center;margin:24px auto 10px;font-size:clamp(47px,5.4vw,76px);letter-spacing:-4px;background:radial-gradient(closest-side,#f5faf4 87%,transparent 88% 100%),conic-gradient(#377d59 var(--ring-progress,0%),#e2ece0 0);border-radius:50%;color:#204d37}
+body:not(.locked):not(.watchmode) #app[data-page=focus] .desk-focus-main .row:last-child button{min-height:47px}
+body:not(.locked):not(.watchmode) #app[data-page=activities]>.desk-activity-library{grid-column:span 8;order:3}
+body:not(.locked):not(.watchmode) #app[data-page=activities]>.desk-activity-suggestion{grid-column:span 4;order:4}
+body:not(.locked):not(.watchmode) #app[data-page=activities]>#activityEditor{grid-column:1/-1;order:2}
+body:not(.locked):not(.watchmode) #app[data-page=activities]>h2{order:-3}
+body:not(.locked):not(.watchmode) #app[data-page=activities]>div.row{order:-1}
+body:not(.locked):not(.watchmode) #app .desk-library-toolbar{display:flex!important;gap:9px;align-items:center;margin-bottom:15px;flex-wrap:wrap}
+.desk-library-toolbar input{flex:1;min-width:130px}
+.desk-library-toolbar select{width:auto;max-width:100%;min-width:116px}
+.desk-library-toolbar small{flex-basis:100%}
+body:not(.locked):not(.watchmode) #app .desk-library-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body:not(.locked):not(.watchmode) #app .desk-library-grid .task{border:1px solid #dce7dc;border-radius:13px;padding:15px;display:flex;flex-direction:column;align-items:stretch;gap:10px;background:#f8faf7;min-width:0}
+body:not(.locked):not(.watchmode) #app .desk-library-grid .task.desk-filtered{display:none}
+.desk-library-grid .task>span{font-size:14px;line-height:1.55}
+.desk-library-grid .task>.row{margin-top:auto}
+.desk-library-grid .task>.row button:first-child{color:#fff;background:#347354;border-color:#347354}
+.desk-library-grid .task>.row button{flex:1}
+body:not(.locked):not(.watchmode) #app[data-page=goals]>section:first-of-type{grid-column:span 8}
+body:not(.locked):not(.watchmode) #app[data-page=goals]>section:nth-of-type(2){grid-column:span 4}
+body:not(.locked):not(.watchmode) #app[data-page=goals]>.desk-goal-summary{display:block!important;grid-column:span 4}
+.desk-goal-summary .desk-goal-stat{padding:12px 0;border-bottom:1px solid #e3ebe1;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.desk-goal-summary .desk-goal-stat:last-child{border:0}
+.desk-goal-stat strong{font-size:23px;color:#2b5d42}
+body:not(.locked):not(.watchmode) #app[data-page=commentary]>.desk-entry{grid-column:span 5}
+body:not(.locked):not(.watchmode) #app[data-page=commentary]>.desk-journal{grid-column:span 7}
+body:not(.locked):not(.watchmode) #app[data-page=commentary]>.desk-ideas{grid-column:1/-1}
+body:not(.locked):not(.watchmode) #app[data-page=commentary] .journal{padding:16px;background:#f8faf7;border:1px solid #e0e9df;border-radius:11px;margin-top:11px}
+body:not(.locked):not(.watchmode) #app[data-page=progress]>section:first-of-type{grid-column:1/-1}
+body:not(.locked):not(.watchmode) #app[data-page=progress]>section:nth-of-type(2){grid-column:span 5}
+body:not(.locked):not(.watchmode) #app[data-page=progress]>section:nth-of-type(3){grid-column:span 7}
+body:not(.locked):not(.watchmode) #app[data-page=progress]>section:nth-of-type(4){grid-column:1/-1}
+body:not(.locked):not(.watchmode) #app[data-page=progress]>section:first-of-type svg{max-height:385px}
+body:not(.locked):not(.watchmode) #app[data-page=settings]>section{grid-column:span 6}
+body:not(.locked):not(.watchmode) #app[data-page=settings]>section h3{padding-bottom:10px;border-bottom:1px solid #e4ebe2}
+}
+@media(min-width:1000px) and (max-width:1279px){
+body:not(.locked):not(.watchmode){--desk-sidebar:202px}
+body:not(.locked):not(.watchmode) header{padding:0 23px}
+body:not(.locked):not(.watchmode) main#app{padding:24px;gap:15px}
+body:not(.locked):not(.watchmode) main#app>section{padding:18px}
+body:not(.locked):not(.watchmode) .desk-kpis{gap:8px}
+.desk-kpi{padding:13px 11px;grid-template-columns:1fr 27px}
+.desk-kpi .desk-icon{width:27px;height:27px;padding:6px}
+.desk-kpi strong{font-size:24px}
+body:not(.locked):not(.watchmode) #app[data-page=activities]>.desk-activity-library{grid-column:1/-1}
+body:not(.locked):not(.watchmode) #app[data-page=activities]>.desk-activity-suggestion{grid-column:1/-1;order:2}
+body:not(.locked):not(.watchmode) #app[data-page=focus]>.desk-focus-main,body:not(.locked):not(.watchmode) #app[data-page=focus]>.desk-focus-details{grid-column:span 6}
+body:not(.locked):not(.watchmode) #app[data-page=progress]>section:nth-of-type(2),body:not(.locked):not(.watchmode) #app[data-page=progress]>section:nth-of-type(3){grid-column:1/-1}
+}
+@media(min-width:1660px){body:not(.locked):not(.watchmode){--desk-sidebar:260px}body:not(.locked):not(.watchmode) #app .desk-library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}body:not(.locked):not(.watchmode) main#app{padding:35px 44px;gap:23px}}
+@media(prefers-reduced-motion:reduce){body:not(.locked):not(.watchmode) button{transition:none}}
+
+</style></head><body class="locked"><header><div><h1>PeshPlan<span style="color:#78a78a">.</span></h1></div><div class="row header-actions"><small id="syncHeader" aria-live="polite">Local</small><button class="small" onclick="quickIdea()" aria-label="Capture an idea">+ Idea</button><button class="small" onclick="go('settings')">Settings</button><button class="small help-button" onclick="openHelp()" aria-haspopup="dialog">? How to use</button></div></header><main id="app"></main><nav id="nav"></nav><div id="notice" role="status"></div>
 <dialog id="helpDialog" aria-labelledby="helpTitle"><div class="help-head"><div class="row between"><h2 id="helpTitle">Help &amp; feedback</h2><button class="small" onclick="$('helpDialog').close()" aria-label="Close help">Close</button></div><div class="help-tabs" role="group" aria-label="Help sections"><button id="helpGuideTab" class="small active" aria-pressed="true" onclick="helpTab('guide')">How to use</button><button id="helpFeedbackTab" class="small" aria-pressed="false" onclick="helpTab('feedback')">System suggestions</button></div></div>
 <div class="help-body"><div id="helpGuide"><section><h3>Getting started</h3><p>Set your energy, choose an activity and start a timer or log it directly. Record what you actually did; partial completion still counts.</p><div class="help-guide">
 <div class="help-item"><strong>Today</strong><p>Set energy from 1–10, choose your available time and category, then pick a suggestion. Add up to three priorities or resume a previous activity.</p></div>
@@ -187,6 +333,52 @@ const editActivityOriginal=editActivity;editActivity=function(id){formActivity=n
 const saveEntryOriginal=saveEntry;saveEntry=function(){let wasWatch=page==='watchlog',old=draft;saveEntryOriginal();if(wasWatch&&!draft){page='watch';render()}};
 const goOriginal=go;go=function(p){if(page==='watchlog')captureEntry();goOriginal(p)};
 window.addEventListener('online',()=>syncNow());window.addEventListener('focus',()=>{if(unlocked){syncNow();tick()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&unlocked){syncNow();tick()}});window.addEventListener('storage',e=>{if(unlocked&&e.key===key&&e.newValue){try{s=migrate(JSON.parse(e.newValue));if(!document.activeElement?.matches('input,textarea,select'))render()}catch{}}});
+
+/* Desktop-only enhancements layered over the existing views; no changes to data or auth. */
+const deskPaths={
+today:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
+focus:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6m3 3 2-2"/>',
+activities:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+commentary:'<path d="M5 3h13v18H5zM8 3v18m3-13h4m-4 4h4m-4 4h4"/>',
+progress:'<path d="M3 3v18h18M7 16v-4m5 4V7m5 9V4"/>',
+energy:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
+check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2 2m8.8 8.8 2 2m0-12.8-2 2m-8.8 8.8-2 2"/>'
+};
+function deskIcon(name){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(deskPaths[name]||deskPaths.today)+'</svg>'}
+const deskPageNames={today:'Overview',focus:'Focus workspace',activities:'Activity library',goals:'Goals & learning',commentary:'Activity journal',progress:'Progress & insights',settings:'Preferences'};
+let deskLibraryQuery='',deskLibrarySort='default';
+function deskElement(tag,cls,html){let el=document.createElement(tag);el.className=cls;el.innerHTML=html;return el}
+function deskKpi(label,value,hint,icon){return '<div class="desk-kpi"><span>'+esc(label)+'</span><strong>'+esc(String(value))+'</strong><span class="desk-icon">'+deskIcon(icon)+'</span><small>'+esc(hint)+'</small></div>'}
+function deskTimerText(){let n=remain();return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function deskRefreshTimer(){if(!unlocked)return;let text=deskTimerText(),label=timer.end?'Running':remain()===0?'Ready to log':elapsed()>0?'Paused':'Ready';let clock=$('deskTodayClock'),status=$('deskTodayStatus'),side=$('deskSidebarClock'),sideStatus=$('deskSidebarStatus');if(clock)clock.textContent=text;if(status)status.textContent=label;if(side)side.textContent=text;if(sideStatus)sideStatus.textContent=label;let face=$('clock');if(face){let planned=Math.max(1,Number(timer.planned)||1500),percentage=Math.max(0,Math.min(100,100*(1-remain()/planned)));face.style.setProperty('--ring-progress',percentage+'%')}}
+function deskWeekChart(){let start=weekKey(),days=Array.from({length:7},(_,i)=>{let date=addDays(start,i),logs=s.logs.filter(l=>l.date===date);return {date,minutes:Math.round(logs.reduce((sum,l)=>sum+(Number(l.seconds)||0),0)/60),count:logs.length}}),max=Math.max(1,...days.map(d=>d.minutes));return '<div class="row between"><div><h3>Weekly rhythm</h3><small>Recorded focus &amp; activity minutes</small></div><button class="small" onclick="go(\'progress\')">View progress</button></div><div class="desk-week-bars" role="img" aria-label="Minutes recorded each day of the current week">'+days.map((d,i)=>'<div class="desk-week-col '+(d.date===dateKey()?'today':'')+'"><div class="desk-week-track '+(d.date>dateKey()?'future':d.minutes===0?'zero':'')+'" title="'+esc(uk(d.date)+': '+d.minutes+' minutes, '+d.count+' sessions')+'"><i style="height:'+Math.max(2,d.minutes/max*100)+'%"></i><span>'+d.minutes+'m</span></div><small>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]+'</small></div>').join('')+'</div><p><small>'+days.reduce((n,d)=>n+d.count,0)+' sessions this week. Minutes are based on logged activities.</small></p>'}
+function deskToday(app,sections){if(sections.length<5)return;['desk-energy','desk-suggestion','desk-priorities','desk-resume','desk-weekly','desk-active-goals'].forEach((cls,i)=>sections[i]?.classList.add(cls));let d=day(),logs=s.logs.filter(l=>l.date===dateKey()),seconds=logs.reduce((n,l)=>n+(Number(l.seconds)||0),0),completed=d.tasks.filter(t=>t.done).length,weekly=s.logs.filter(l=>l.date>=weekKey()&&l.date<=dateKey()).length;
+app.append(deskElement('div','desktop-only desk-kpis',deskKpi('Energy today',d.energy+'/10','Adjust to match your capacity','energy')+deskKpi('Time logged',duration(seconds),logs.length+' activities today','focus')+deskKpi('Priorities',completed+'/'+d.tasks.length,'Complete at your own pace','check')+deskKpi('Weekly sessions',weekly,'Week of '+uk(weekKey()),'progress')));
+let linked=getActivity(timer.activityId),label=linked?.name||timer.label||'Your next focus session';
+app.append(deskElement('section','desktop-only desk-focus-preview','<div class="row between"><h3>Focus timer</h3><small id="deskTodayStatus">Ready</small></div><small>'+esc(label)+'</small><div class="desk-clock" id="deskTodayClock">'+deskTimerText()+'</div><p>One session at a time.</p><div class="desk-focus-actions"><button onclick="go(\'focus\')">Open focus workspace</button><button onclick="toggleTimer()">'+(timer.end?'Pause':elapsed()>0?'Resume':'Start')+'</button></div>'));
+app.append(deskElement('section','desktop-only desk-week-chart',deskWeekChart()));
+sections[0].append(deskElement('div','desktop-only desk-energy-guide','<span>Low capacity</span><span>High capacity</span>'));
+}
+function deskApplyLibrary(){let grid=$('deskLibraryGrid'),count=$('deskLibraryCount');if(!grid)return;let rows=Array.from(grid.children),query=deskLibraryQuery.trim().toLowerCase();let visible=0;rows.forEach(el=>{let hit=!query||el.textContent.toLowerCase().includes(query);el.classList.toggle('desk-filtered',!hit);if(hit)visible++});rows.sort((a,b)=>deskLibrarySort==='name'?a.dataset.name.localeCompare(b.dataset.name):deskLibrarySort==='time'?Number(a.dataset.time)-Number(b.dataset.time):deskLibrarySort==='energy'?Number(a.dataset.energy)-Number(b.dataset.energy):Number(a.dataset.order)-Number(b.dataset.order));rows.forEach(el=>grid.append(el));if(count)count.textContent=visible+' of '+rows.length+' activities'+(visible===0?' — try another search':'')}
+function deskLibrary(section){if(!section)return;section.classList.add('desk-activity-library');let tasks=Array.from(section.children).filter(el=>el.classList.contains('task'));let items=s.activities.filter(a=>filter==='All'||a.cat===filter);if(!tasks.length)return;let toolbar=deskElement('div','desktop-only desk-library-toolbar','<input id="deskLibrarySearch" type="search" placeholder="Search activities, categories, measurements…" aria-label="Search activity library"><select id="deskLibrarySort" aria-label="Sort activities"><option value="default">Library order</option><option value="name">Name A–Z</option><option value="time">Shortest first</option><option value="energy">Lowest energy</option></select><small id="deskLibraryCount" aria-live="polite"></small>');let grid=deskElement('div','desk-library-grid','');grid.id='deskLibraryGrid';tasks.forEach((el,i)=>{let a=items[i];el.dataset.order=String(i);el.dataset.name=a?.name||'';el.dataset.time=String(a?.mins||0);el.dataset.energy=String(a?.energy||0);grid.append(el)});section.append(toolbar,grid);$('deskLibrarySearch').value=deskLibraryQuery;$('deskLibrarySort').value=deskLibrarySort;$('deskLibrarySearch').addEventListener('input',e=>{deskLibraryQuery=e.target.value;deskApplyLibrary()});$('deskLibrarySort').addEventListener('change',e=>{deskLibrarySort=e.target.value;deskApplyLibrary()});deskApplyLibrary()}
+function deskEnhance(){if(!unlocked)return;let app=$('app'),nav=$('nav'),header=document.querySelector('header');app.dataset.page=page;let old=header.querySelector('.desk-topline');if(old)old.remove();if(page==='watch'||page==='watchlog')return;
+let title=deskElement('div','desktop-only desk-topline','<span>Personal workspace</span><strong>'+esc(deskPageNames[page]||'PeshPlan')+'</strong>');header.insertBefore(title,header.firstChild.nextSibling);
+let buttons=Array.from(nav.querySelectorAll(':scope > button')),keys=['today','focus','activities','goals','commentary','progress'];buttons.forEach((b,i)=>{let icon=deskElement('span','desktop-only desk-nav-icon',deskIcon(keys[i]));b.insertBefore(icon,b.firstChild);if(page===keys[i])b.setAttribute('aria-current','page')});
+nav.prepend(deskElement('div','desktop-only desk-brand','<div class="desk-brand-mark">P.</div><div><strong>PeshPlan</strong><small>Personal workspace</small></div>'),deskElement('div','desktop-only desk-nav-caption','Workspace'));
+let side=deskElement('div','desktop-only desk-nav-bottom','<div class="desk-nav-status"><small>Focus timer · <span id="deskSidebarStatus">Ready</span></small><strong id="deskSidebarClock">'+deskTimerText()+'</strong><button onclick="go(\'focus\')">Open timer</button></div><div class="desk-nav-footer">PESHPLAN / WORKSPACE</div>');nav.append(side);
+let sections=Array.from(app.querySelectorAll(':scope > section'));
+if(page==='today')deskToday(app,sections);
+if(page==='focus'){sections[0]?.classList.add('desk-focus-main');sections[1]?.classList.add('desk-focus-details')}
+if(page==='activities'){let suggestion=sections.find(el=>el.querySelector('h3')?.textContent==='Suggested activity'),library=sections.find(el=>el.querySelector('h3')?.textContent==='Activity library');suggestion?.classList.add('desk-activity-suggestion');deskLibrary(library)}
+if(page==='goals'&&sections.length===1){let stats=[['Active goals',s.goals.filter(g=>g.start<=dateKey()&&g.end>=dateKey()&&goalProgress(g)<g.target).length],['Completed goals',s.goals.filter(g=>goalProgress(g)>=g.target).length],['Weekly routines',s.routines.length],['Learning subjects',s.subjects.length]];app.append(deskElement('section','desktop-only desk-goal-summary','<h3>Your goals at a glance</h3>'+stats.map(([label,n])=>'<div class="desk-goal-stat"><span>'+esc(label)+'</span><strong>'+n+'</strong></div>').join('')+'<p><small>Progress is based on your logged activity.</small></p>'))}
+if(page==='commentary'){sections[0]?.classList.add('desk-entry');sections[1]?.classList.add('desk-journal');sections[2]?.classList.add('desk-ideas')}
+deskRefreshTimer();
+}
+const deskOriginalRender=render;render=function(){deskOriginalRender();if(unlocked){try{deskEnhance()}catch(e){console.error('Desktop enhancement:',e)}}};
+const deskOriginalTick=tick;tick=function(){deskOriginalTick();deskRefreshTimer()};
+
 setInterval(()=>{if(unlocked)tick()},500);setInterval(()=>{if(!document.hidden&&unlocked)syncNow()},30000);loginHTML();restoreLogin();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 </script></body></html>
