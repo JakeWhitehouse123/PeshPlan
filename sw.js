@@ -1,4 +1,4 @@
-const cache='peshplan-v20-daybook-r11';
+const cache='peshplan-v20-daybook-r12';
 const shell=['./','./index.html','./manifest.json','./cat-icon-192.webp','./cat-icon-512.webp'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==cache&&k.startsWith('peshplan-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

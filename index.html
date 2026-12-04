@@ -375,23 +375,25 @@ if(kind==='rain'||kind==='storm'){out+='<g class="wp-weather-rain" stroke="#eff5
 if(kind==='snow'){out+='<g class="wp-weather-snow">'+wpMany(110,i=>{let x=Math.round(r()*1740-70),y=Math.round(r()*1000),dur=13+r()*16;return '<g transform="translate('+x+' '+y+')"><circle class="wp-snowflake" style="--snow-start:'+(-25-y)+'px;--snow-end:'+(1030-y)+'px;--dur:'+dur.toFixed(3)+'s;--delay:-'+(dur*r()).toFixed(3)+'s;--drift:'+Math.round(r()*110-55)+'px" r="'+(1.3+r()*3.6).toFixed(1)+'" fill="#fffaf3" opacity="'+(.35+r()*.52).toFixed(2)+'"/></g>'})+'</g>'}
 return out;
 }
-function wpArt(mode,uid,still=false,weather='clear'){
-if(mode==='plain')return '';const p=wpLakePalettes[mode];if(!p)return '';
+function wpArt(mode,uid,still=false,weather='clear',dynamic=false){
+if(mode==='plain')return '';const base=wpLakePalettes[mode];if(!base)return '';const p=dynamic?wpVariablePalette(base):base;
 let id='wp-'+uid,url=k=>'url(#'+id+'-'+k+')',r=wpRand(912),night=mode==='stars',sun=wpCelestial(mode),sx=sun.x,sy=sun.y;
-const gradient=(k,colors)=>'<linearGradient id="'+id+'-'+k+'" x1="0%" y1="0%" x2="0%" y2="100%">'+colors.map((c,i)=>'<stop offset="'+i/(colors.length-1)+'" stop-color="'+c+'"/>').join('')+'</linearGradient>';
+const gradient=(k,colors)=>'<linearGradient id="'+id+'-'+k+'" x1="0%" y1="0%" x2="0%" y2="100%">'+colors.map((c,i)=>'<stop offset="'+i/(colors.length-1)+'" style="stop-color:'+c+'"/>').join('')+'</linearGradient>';
 let defs=gradient('sky',p.sky)+gradient('water',p.water)+'<radialGradient id="'+id+'-glow"><stop stop-color="#fff2cb" stop-opacity=".85"/><stop offset="1" stop-color="#fff2cb" stop-opacity="0"/></radialGradient><linearGradient id="'+id+'-mist"><stop stop-color="#faf7e8" stop-opacity="0"/><stop offset=".46" stop-color="#faf7e8" stop-opacity=".65"/><stop offset="1" stop-color="#faf7e8" stop-opacity="0"/></linearGradient>';
-let a='<rect width="1600" height="1000" fill="'+url('sky')+'"/><g class="wp-celestial" transform="translate('+sx+' '+sy+')"><circle r="'+(night?190:260)+'" fill="'+url('glow')+'" opacity="'+(night?.6:.9)+'"/><circle r="'+(night?40:54)+'" fill="'+(night?'#faf3dd':'#fff0bd')+'"/></g>';
-if(night){a+=wpMany(85,i=>'<circle class="wp-star" style="--delay:-'+i*.17+'s;--dur:'+(3+i%5)+'s" cx="'+Math.round(r()*1600)+'" cy="'+Math.round(r()*530)+'" r="'+(.5+r()*1.8).toFixed(1)+'" fill="#fff6da" opacity="'+(.35+r()*.62).toFixed(2)+'"/>')}else a+='<g class="wp-clouds" opacity=".5">'+wpCloud(260,170,1.1,'#fff1d8')+wpCloud(870,130,.7,'#f9e7d3')+wpCloud(1480,255,1.4,'#f9e2cf')+'</g>';
-a+='<path d="M0 610L195 400L300 485L482 275L650 485L830 342L970 480L1155 290L1310 440L1450 330L1600 488V1000H0Z" fill="'+p.mountain+'"/><path d="M482 275l-70 95 60 -28 45 32 24 -18 38 49Z M1155 290l-70 81 60 -22 30 24 19 -10 34 42Z" fill="'+p.snow+'"/><path d="M0 650L230 470L410 610L640 418L820 590L1050 425L1290 600L1450 460L1600 560V1000H0Z" fill="'+p.ridge+'"/><path d="M0 660Q310 600 510 670T1080 640T1600 655V1000H0Z" fill="'+url('water')+'"/><g class="wp-solar-reflection" transform="translate('+sx+' 0)"><g class="wp-reflect">'+wpMany(23,i=>{let w=20+i*6+r()*65;return '<path d="M'+Math.round(-w/2)+' '+(681+i*14)+'h'+Math.round(w)+'" stroke="#fff0c6" stroke-width="'+(2+i*.12).toFixed(1)+'" stroke-linecap="round" opacity="'+(.45-i*.013).toFixed(2)+'"/>'})+'</g></g>';
+let a='<rect width="1600" height="1000" fill="'+url('sky')+'"/>';if(dynamic){a+='<g class="wp-live-sun" transform="translate('+sx+' '+sy+')"><circle r="260" fill="'+url('glow')+'" opacity=".9"/><circle r="54" fill="#fff0bd"/></g><g class="wp-live-moon" opacity="0"><circle r="190" fill="'+url('glow')+'" opacity=".52"/><circle r="40" fill="#faf3dd"/></g>'}else{a+='<g class="wp-celestial" transform="translate('+sx+' '+sy+')"><circle r="'+(night?190:260)+'" fill="'+url('glow')+'" opacity="'+(night?.6:.9)+'"/><circle r="'+(night?40:54)+'" fill="'+(night?'#faf3dd':'#fff0bd')+'"/></g>';}
+if(night||dynamic){const sr=dynamic?wpRand(415):r;a+='<g class="wp-night-stars" opacity="'+(dynamic?0:1)+'">'+wpMany(85,i=>'<circle class="wp-star" style="--delay:-'+i*.17+'s;--dur:'+(3+i%5)+'s" cx="'+Math.round(sr()*1600)+'" cy="'+Math.round(sr()*530)+'" r="'+(.5+sr()*1.8).toFixed(1)+'" fill="#fff6da" opacity="'+(.35+sr()*.62).toFixed(2)+'"/>')+'</g>'}if(!night||dynamic)a+='<g class="wp-clouds" opacity=".5">'+wpCloud(260,170,1.1,'#fff1d8')+wpCloud(870,130,.7,'#f9e7d3')+wpCloud(1480,255,1.4,'#f9e2cf')+'</g>';
+a+='<path d="M0 610L195 400L300 485L482 275L650 485L830 342L970 480L1155 290L1310 440L1450 330L1600 488V1000H0Z" fill="'+p.mountain+'"/><path d="M482 275l-70 95 60 -28 45 32 24 -18 38 49Z M1155 290l-70 81 60 -22 30 24 19 -10 34 42Z" fill="'+p.snow+'"/><path d="M0 650L230 470L410 610L640 418L820 590L1050 425L1290 600L1450 460L1600 560V1000H0Z" fill="'+p.ridge+'"/><path d="M0 660Q310 600 510 670T1080 640T1600 655V1000H0Z" fill="'+url('water')+'"/>';
+const reflectionLines=wpMany(23,i=>{let w=20+i*6+r()*65;return '<path d="M'+Math.round(-w/2)+' '+(681+i*14)+'h'+Math.round(w)+'" stroke="#fff0c6" stroke-width="'+(2+i*.12).toFixed(1)+'" stroke-linecap="round" opacity="'+(.45-i*.013).toFixed(2)+'"/>'});
+a+='<g class="wp-solar-reflection" transform="translate('+sx+' 0)"><g class="wp-reflect">'+reflectionLines+'</g></g>';if(dynamic)a+='<g class="wp-moon-reflection" opacity="0"><g class="wp-reflect">'+reflectionLines+'</g></g>';
 a+=wpMany(38,i=>'<path class="wp-ripple" style="--delay:-'+i*.2+'s" d="M'+Math.round(r()*1500)+' '+Math.round(690+r()*290)+'h'+Math.round(15+r()*100)+'" stroke="#f8f0e1" stroke-linecap="round" opacity=".25"/>');
 a+='<path d="M0 819Q190 780 395 876L490 1000H0Z M1600 810Q1430 780 1260 890L1210 1000H1600Z" fill="'+p.bank+'"/>'+wpPine(75,1010,455,p.pine)+wpPine(192,984,263,p.pine2)+wpPine(1540,1005,410,p.pine)+wpPine(1430,984,235,p.pine2);
 a+='<g class="wp-shared-pier"><path d="M218 867L714 824L786 858L282 902Z" fill="'+p.pier+'"/><path d="M282 902L786 858V871L282 916Z" fill="'+p.pierEdge+'"/><path d="M218 867L282 902V916L218 881Z" fill="'+p.pierEdge+'"/><path d="M365 908V945M648 883V929M754 874V920" stroke="'+p.pierPost+'" stroke-width="13" stroke-linecap="round"/>'+wpMany(8,i=>{let t=(i+1)/9;return '<path d="M'+Math.round(218+496*t)+' '+Math.round(867-43*t)+'L'+Math.round(282+504*t)+' '+Math.round(902-44*t)+'" stroke="'+p.pierPost+'" stroke-width="2" opacity=".6"/>'})+'</g>';
-if(mode==='dusk'){
-a+='<g class="wp-fisherman">'+'<g transform="translate(730 855)"><path d="M-32-10Q-17-27 2-20L32-9 46 5 44 17 27 18 16 4H-29Z" fill="#5b645c"/><path d="M32 8L44 15 52 31 45 35 32 20 20 15Z" fill="#515956"/><path d="M45 31l15 4-1 6-18-2Z" fill="#4a5350"/><path d="M-39-16Q-45-40-30-63L-14-77Q8-76 17-58L24-21Q3-7-39-16Z" fill="#7a8b78"/><path d="M-30-58Q-15-41-7-30L25-39 29-31-7-18Q-19-17-31-30" fill="#8c9d84" stroke="#6a7d6a" stroke-width="1.5"/><path d="M-17-72L-5-46 11-66M-36-18L18-22" fill="none" stroke="#c1b298" stroke-width="3"/><ellipse cx="-11" cy="-85" rx="15" ry="18" fill="#b6a08b"/><path d="M-20-75Q-15-67-9-70" stroke="#5b625a" stroke-width="2" fill="none"/><path d="M-53-87L-12-119 30-87Q-11-75-53-87Z" fill="#bba782"/><path d="M-12-119L-32-86M-12-119L-10-83M-12-119L10-85" stroke="#d5c3a0" stroke-width="1.5"/><path d="M-53-87Q-11-75 30-87" fill="none" stroke="#8e806a" stroke-width="2"/><circle cx="29" cy="-35" r="5" fill="#b6a08b"/><path d="M29-35Q95-115 184-121" stroke="#786e5c" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M184-121V-2" stroke="#e9dfc6" stroke-width="1" opacity=".8"/><g class="wp-fishing-float"><path d="M184-3v9" stroke="#b78c72" stroke-width="3" stroke-linecap="round"/><ellipse cx="184" cy="7" rx="4" ry="2" fill="#e4c5a0"/></g></g></g>';
-a+=wpMany(3,i=>'<ellipse class="wp-fishing-ring" style="--delay:-'+i*1.8+'s" cx="914" cy="863" rx="37" ry="7" stroke="#f5dfba" stroke-width="1.5" fill="none" opacity=".25"/>');
+if(mode==='dusk'||dynamic){
+a+='<g class="wp-evening-figure" opacity="'+(dynamic?0:1)+'"><g class="wp-fisherman">'+'<g transform="translate(730 855)"><path d="M-32-10Q-17-27 2-20L32-9 46 5 44 17 27 18 16 4H-29Z" fill="#5b645c"/><path d="M32 8L44 15 52 31 45 35 32 20 20 15Z" fill="#515956"/><path d="M45 31l15 4-1 6-18-2Z" fill="#4a5350"/><path d="M-39-16Q-45-40-30-63L-14-77Q8-76 17-58L24-21Q3-7-39-16Z" fill="#7a8b78"/><path d="M-30-58Q-15-41-7-30L25-39 29-31-7-18Q-19-17-31-30" fill="#8c9d84" stroke="#6a7d6a" stroke-width="1.5"/><path d="M-17-72L-5-46 11-66M-36-18L18-22" fill="none" stroke="#c1b298" stroke-width="3"/><ellipse cx="-11" cy="-85" rx="15" ry="18" fill="#b6a08b"/><path d="M-20-75Q-15-67-9-70" stroke="#5b625a" stroke-width="2" fill="none"/><path d="M-53-87L-12-119 30-87Q-11-75-53-87Z" fill="#bba782"/><path d="M-12-119L-32-86M-12-119L-10-83M-12-119L10-85" stroke="#d5c3a0" stroke-width="1.5"/><path d="M-53-87Q-11-75 30-87" fill="none" stroke="#8e806a" stroke-width="2"/><circle cx="29" cy="-35" r="5" fill="#b6a08b"/><path d="M29-35Q95-115 184-121" stroke="#786e5c" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M184-121V-2" stroke="#e9dfc6" stroke-width="1" opacity=".8"/><g class="wp-fishing-float"><path d="M184-3v9" stroke="#b78c72" stroke-width="3" stroke-linecap="round"/><ellipse cx="184" cy="7" rx="4" ry="2" fill="#e4c5a0"/></g></g></g>';
+a+=wpMany(3,i=>'<ellipse class="wp-fishing-ring" style="--delay:-'+i*1.8+'s" cx="914" cy="863" rx="37" ry="7" stroke="#f5dfba" stroke-width="1.5" fill="none" opacity=".25"/>')+'</g>';
 }
 
-if(mode==='woodland')a+='<g class="wp-mist"><ellipse cx="440" cy="610" rx="730" ry="40" fill="'+url('mist')+'"/><ellipse cx="1200" cy="645" rx="750" ry="35" fill="'+url('mist')+'"/></g>';
+if(mode==='woodland'||dynamic)a+='<g class="wp-morning-mist" opacity="'+(dynamic?0:1)+'"><g class="wp-mist"><ellipse cx="440" cy="610" rx="730" ry="40" fill="'+url('mist')+'"/><ellipse cx="1200" cy="645" rx="750" ry="35" fill="'+url('mist')+'"/></g></g>';
 a+='<g class="wp-weather-effects">'+wpWeatherArt(weather,uid)+'</g>';
 return '<svg class="wp-art '+(still?'wp-static':'')+'" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs>'+defs+'</defs>'+a+'</svg>'}
 function wpIntensity(){let v=Number(wpPrefs.strength??72);return Number.isFinite(v)?Math.max(15,Math.min(100,v)):72}
@@ -464,6 +466,96 @@ wallpaperSettings=function(){const html=wpTimeSettings();const section='<div cla
 setInterval(()=>{if(dbReady&&!document.hidden&&wpPrefs.weather){wpRefreshWeather();applyWallpaper()}},15000);
 window.addEventListener('focus',()=>{if(dbReady&&wpPrefs.weather)wpRefreshWeather()});
 document.addEventListener('visibilitychange',()=>{if(dbReady&&!document.hidden&&wpPrefs.weather)wpRefreshWeather()});
+
+
+/* V20.11: location-derived daylight, calculated locally, with a stable SVG landscape. */
+const wpClamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const wpEase=t=>{t=wpClamp(t);return t*t*(3-2*t)};
+const wpRad=Math.PI/180,wpDayMs=86400000;
+let wpDaylight={loc:null,at:0,attempt:0,busy:false,status:'',epoch:0},wpSolarCache=null,wpLocationFlight=null,wpLocationMemo=null;
+const wpReadDeviceLocation=wpLocation;
+wpLocation=function(){if(wpLocationMemo&&Date.now()-wpLocationMemo.at<30*60*1000)return Promise.resolve(wpLocationMemo.loc);if(wpLocationFlight)return wpLocationFlight;const p=wpReadDeviceLocation().then(loc=>{if(wpPrefs.weather||wpPrefs.daylight)wpLocationMemo={loc,at:Date.now()};return loc});wpLocationFlight=p;return p.finally(()=>{if(wpLocationFlight===p)wpLocationFlight=null})};
+function wpSolarAltitude(ms,loc){
+ const d=new Date(ms),jd=ms/wpDayMs+2440587.5,T=(jd-2451545)/36525;
+ const norm=v=>(v%360+360)%360;
+ const L=norm(280.46646+T*(36000.76983+T*.0003032)),M=norm(357.52911+T*(35999.05029-.0001537*T))*wpRad;
+ const e=.016708634-T*(.000042037+.0000001267*T);
+ const C=Math.sin(M)*(1.914602-T*(.004817+.000014*T))+Math.sin(2*M)*(.019993-.000101*T)+Math.sin(3*M)*.000289;
+ const omega=(125.04-1934.136*T)*wpRad,lambda=(L+C-.00569-.00478*Math.sin(omega))*wpRad;
+ const eps=(23.439291-.0130042*T+.00256*Math.cos(omega))*wpRad,dec=Math.asin(Math.sin(eps)*Math.sin(lambda));
+ const y=Math.tan(eps/2)**2,l=L*wpRad;
+ const eq=4/wpRad*(y*Math.sin(2*l)-2*e*Math.sin(M)+4*e*y*Math.sin(M)*Math.cos(2*l)-.5*y*y*Math.sin(4*l)-1.25*e*e*Math.sin(2*M));
+ const minutes=d.getUTCHours()*60+d.getUTCMinutes()+d.getUTCSeconds()/60+d.getUTCMilliseconds()/60000;
+ const angle=(((minutes+eq+4*loc.lon)%1440+1440)%1440/4-180)*wpRad,lat=loc.lat*wpRad;
+ return {alt:Math.asin(wpClamp(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(angle),-1,1))/wpRad,hour:angle/wpRad};
+}
+function wpSolarEvents(ms,loc){
+ const day=Math.floor(ms/wpDayMs),key=day+'|'+loc.lat+'|'+loc.lon;if(wpSolarCache?.key===key)return wpSolarCache.events;
+ const start=(day-2)*wpDayMs,end=(day+3)*wpDayMs,step=20*60000,threshold=-.833,events=[];
+ let prev=wpSolarAltitude(start,loc).alt-threshold;
+ for(let t=start+step;t<=end;t+=step){let value=wpSolarAltitude(t,loc).alt-threshold;if((value>=0)!==(prev>=0)){let lo=t-step,hi=t;const rising=value>=0;for(let j=0;j<18;j++){const mid=(lo+hi)/2;if((wpSolarAltitude(mid,loc).alt>=threshold)===rising)hi=mid;else lo=mid}events.push({at:(lo+hi)/2,type:rising?'rise':'set'})}prev=value}
+ wpSolarCache={key,events};return events;
+}
+function wpBlendColor(a,b,t){const av=parseInt(a.slice(1),16),bv=parseInt(b.slice(1),16);let out='#';for(let shift of [16,8,0])out+=Math.round(((av>>shift)&255)*(1-t)+((bv>>shift)&255)*t).toString(16).padStart(2,'0');return out}
+function wpBlendPalette(a,b,t){const p={};t=wpEase(t);for(let k of Object.keys(a))p[k]=Array.isArray(a[k])?a[k].map((v,i)=>wpBlendColor(v,b[k][i],t)):wpBlendColor(a[k],b[k],t);return p}
+function wpVariablePalette(base){return Object.fromEntries(Object.entries(base).map(([k,v])=>[k,Array.isArray(v)?v.map((c,i)=>'var(--wp-light-'+k+'-'+i+','+c+')'):'var(--wp-light-'+k+','+v+')']))}
+function wpDayPalette(t){const p=wpLakePalettes,points=[[0,p.woodland],[.18,p.woodland],[.42,p.rain],[.67,p.rain],[.90,p.dusk],[1,p.dusk]];for(let i=1;i<points.length;i++){if(t<=points[i][0])return wpBlendPalette(points[i-1][1],points[i][1],(t-points[i-1][0])/(points[i][0]-points[i-1][0]))}return p.dusk}
+function wpDaylightState(date,loc){
+ const ms=date.getTime(),sol=wpSolarAltitude(ms,loc),ev=wpSolarEvents(ms,loc),past=ev.filter(e=>e.at<=ms),last=past[past.length-1],next=ev.find(e=>e.at>ms);
+ const previousRise=[...past].reverse().find(e=>e.type==='rise'),previousSet=[...past].reverse().find(e=>e.type==='set'),nextRise=ev.find(e=>e.at>ms&&e.type==='rise'),nextSet=ev.find(e=>e.at>ms&&e.type==='set');
+ const daytime=sol.alt>=-.833;
+ const sunrise=daytime?previousRise?.at:nextRise?.at,sunset=daytime?nextSet?.at:previousSet?.at;
+ const regular=last&&next&&last.type!==next.type&&next.at-last.at<wpDayMs*1.1;
+ let t=regular?wpClamp((ms-last.at)/(next.at-last.at)):wpClamp((sol.hour+180)/360);
+ const morning=daytime?t<.5:next?.type==='rise'&&(!last||next.at-ms<ms-last.at);
+ const twilight=wpEase((sol.alt+10)/9.167);
+ let palette,mode;
+ if(daytime){palette=wpDayPalette(t);mode=t<.32?'woodland':t>=.78?'dusk':'rain'}
+ else{palette=wpBlendPalette(wpLakePalettes.stars,morning?wpLakePalettes.woodland:wpLakePalettes.dusk,twilight);mode=sol.alt>=-6?(morning?'woodland':'dusk'):'stars'}
+ const arc=(progress,height)=>({x:Math.round(240+1120*progress),y:Math.round(365-height*Math.sin(Math.PI*progress))});
+ const sun=arc(daytime?t:morning?0:1,245),moon=arc(daytime?(morning?1:0):t,185);
+ const sunOpacity=wpEase((sol.alt+4)/4),moonOpacity=1-wpEase((sol.alt+10)/8),starsOpacity=1-wpEase((sol.alt+13)/9);
+ const fisher=daytime?wpEase((t-.76)/.09):!morning?wpEase((sol.alt+8)/7.167):0;
+ const mist=daytime?1-wpEase((t-.10)/.27):morning?twilight:0;
+ return {mode,palette,sun,moon,sunOpacity,moonOpacity,starsOpacity,fisher,mist,cloud:1-starsOpacity*.84,sunrise,sunset,regular:!!regular,alt:sol.alt,t};
+}
+function wpDaylightReady(){return wpPrefs.daylight===true&&wpPrefs.auto===true&&!!wpDaylight.loc}
+function wpCurrentLighting(date=new Date()){return wpDaylightReady()?wpDaylightState(date,wpDaylight.loc):null}
+function wpDaylightMessage(){if(!wpPrefs.daylight)return 'Off — fixed time-of-day schedule.';if(!wpPrefs.auto)return 'Paused while a wallpaper is selected manually.';if(wpDaylight.busy&&!wpDaylight.loc)return 'Checking your location…';if(wpDaylight.status)return wpDaylight.status+(wpDaylight.loc?' Using last known location.':' Fixed schedule is active.');if(!wpDaylight.loc)return 'Waiting for location permission.';const state=wpCurrentLighting();if(!state)return 'Location daylight ready.';const fmt=t=>Number.isFinite(t)?new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'—';return state.regular?'Sunrise '+fmt(state.sunrise)+' · Sunset '+fmt(state.sunset)+(state.sunrise>state.sunset?' (next sunrise)':''):'Daylight follows solar elevation at this location.'}
+function wpDaylightStatus(){let el=$('wpDaylightStatus');if(el)el.textContent=wpDaylightMessage();let btn=$('wpDaylightRefresh');if(btn)btn.disabled=!wpPrefs.daylight||wpDaylight.busy}
+async function wpRefreshDaylight(force=false){if(!wpPrefs.daylight||wpDaylight.busy||!dbReady||$('app').hidden||document.hidden)return;if(!force&&wpDaylight.attempt&&Date.now()-wpDaylight.attempt<30*60*1000)return;const epoch=++wpDaylight.epoch;wpDaylight.attempt=Date.now();wpDaylight.busy=true;wpDaylight.status='';wpDaylightStatus();try{const loc=await wpLocation();if(epoch!==wpDaylight.epoch||!wpPrefs.daylight)return;wpDaylight.loc=loc;wpDaylight.at=Date.now();wpDaylight.status=''}catch(e){if(epoch===wpDaylight.epoch){wpDaylight.status=String(e?.message||'Location unavailable.').slice(0,180);if(/denied/i.test(wpDaylight.status)){wpDaylight.loc=null;wpLocationMemo=null}}}finally{if(epoch===wpDaylight.epoch){wpDaylight.busy=false;wpDaylightStatus();applyWallpaper()}}}
+function setWallpaperDaylight(value){wpPrefs.daylight=!!value;saveWallpaper();wpDaylight.epoch++;wpDaylight.busy=false;wpDaylight.status='';wpDaylight.attempt=0;if(!value){wpDaylight.loc=null;wpSolarCache=null;if(!wpPrefs.weather)wpLocationMemo=null}render();if(value)wpRefreshDaylight(true)}
+const wpFixedActiveMode=wpActiveMode;
+wpActiveMode=function(date=new Date()){return wpCurrentLighting(date)?.mode||wpFixedActiveMode(date)};
+const wpFixedScheduleText=wpScheduleText;
+wpScheduleText=function(){return wpPrefs.daylight?'Location daylight uses local sunrise, sunset and twilight. Fixed times are used if location is unavailable.':wpFixedScheduleText()};
+function wpPaintLighting(el,state,weather,uid){
+ if(!el||!state)return;const svg=el.querySelector('.wp-art');if(!svg)return;
+ const p=state.palette;for(const [k,v] of Object.entries(p)){if(Array.isArray(v))v.forEach((c,i)=>svg.style.setProperty('--wp-light-'+k+'-'+i,c));else svg.style.setProperty('--wp-light-'+k,v)}
+ const attr=(sel,k,v)=>{const n=svg.querySelector(sel);if(n)n.setAttribute(k,String(v))};
+ const shade=['rain','snow','fog','storm','cloudy'].includes(weather)?.42:1;
+ const pos=(sel,v)=>attr(sel,'transform','translate('+v.x+' '+v.y+')');
+ pos('.wp-live-sun',state.sun);pos('.wp-live-moon',state.moon);attr('.wp-live-sun','opacity',state.sunOpacity*shade);attr('.wp-live-moon','opacity',state.moonOpacity*shade);
+ attr('.wp-night-stars','opacity',state.starsOpacity*shade);attr('.wp-clouds','opacity',state.cloud*.5);attr('.wp-evening-figure','opacity',state.fisher);attr('.wp-morning-mist','opacity',state.mist);
+ attr('.wp-solar-reflection','transform','translate('+state.sun.x+' 0)');attr('.wp-solar-reflection','opacity',state.sunOpacity*shade);attr('.wp-moon-reflection','transform','translate('+state.moon.x+' 0)');attr('.wp-moon-reflection','opacity',state.moonOpacity*shade);
+ const effect=svg.querySelector('.wp-weather-effects');if(effect&&effect.dataset.kind!==weather){effect.innerHTML=wpWeatherArt(weather,uid);effect.dataset.kind=weather}
+}
+const wpStandardApply=applyWallpaper;
+applyWallpaper=function(){const state=wpCurrentLighting();if(!state){wpStandardApply();wpDaylightStatus();return}
+ const app=$('app');let layer=$('wpLiveScene');if(!layer){layer=document.createElement('div');layer.id='wpLiveScene';layer.className='wp-live';layer.setAttribute('aria-hidden','true');document.body.prepend(layer)}
+ const visible=dbReady&&!app.hidden;layer.hidden=!visible;app.dataset.wallpaper=state.mode;app.dataset.scenery=visible?'on':'off';app.dataset.motion=wpPrefs.motion?'on':'off';
+ const enabled=visible&&wpPrefs.motion&&!document.hidden&&!wpMotionQuery?.matches;const weather=wpWeatherEffective(),label=wallpaperModes.find(x=>x[0]===state.mode)?.[1]||'Morning mist';
+ if(layer.dataset.scene!=='daylight'){layer.innerHTML=wpArt('rain','live',false,'clear',true);layer.dataset.scene='daylight'}layer.dataset.motion=enabled?'on':'off';layer.style.setProperty('--wp-opacity',String(wpIntensity()/100));wpPaintLighting(layer,state,weather,'live');
+ let preview=$('wpSettingsPreview');if(preview){if(preview.dataset.scene!=='daylight'){preview.innerHTML=wpArt('rain','settings',false,'clear',true)+'<div class="wp-preview-label">'+esc(label)+'</div>';preview.dataset.scene='daylight'}preview.dataset.motion=layer.dataset.motion;wpPaintLighting(preview,state,weather,'settings');let labelEl=preview.querySelector('.wp-preview-label');if(labelEl)labelEl.textContent=label;document.querySelectorAll('.wpchoices .wpchoice').forEach((button,i)=>{let active=wallpaperModes[i]?.[0]===state.mode;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active))})}
+ let current=$('wpCurrentTheme');if(current)current.textContent=label;wpWeatherStatus();wpDaylightStatus();
+};
+const wpWeatherSettings=wallpaperSettings;
+wallpaperSettings=function(){let html=wpWeatherSettings();const section='<div class="wp-weather-settings"><label class="completed-label"><input type="checkbox" '+(wpPrefs.daylight?'checked':'')+' onchange="setWallpaperDaylight(this.checked)"> Match daylight at my location</label><p id="wpDaylightStatus" class="small" aria-live="polite">'+esc(wpDaylightMessage())+'</p><p class="small">Sunrise, sunset and colour changes are calculated on this device using approximate location. The moon follows a stylised nighttime arc. Enable automatic time-of-day switching to use this setting.</p><button type="button" id="wpDaylightRefresh" class="btn" '+(!wpPrefs.daylight||wpDaylight.busy?'disabled':'')+' onclick="wpRefreshDaylight(true)">Refresh location</button></div>';return html.replace('<div id="wpSettingsPreview"',section+'<div id="wpSettingsPreview"')};
+const wpOldWeatherToggle=setWallpaperWeather;
+setWallpaperWeather=function(value){wpOldWeatherToggle(value);if(!value&&!wpPrefs.daylight)wpLocationMemo=null};
+setInterval(()=>{if(dbReady&&!document.hidden&&wpPrefs.daylight)wpRefreshDaylight()},15000);
+window.addEventListener('focus',()=>{if(dbReady&&wpPrefs.daylight)wpRefreshDaylight()});
+document.addEventListener('visibilitychange',()=>{if(dbReady&&!document.hidden&&wpPrefs.daylight)wpRefreshDaylight()});
 
 dbBoot();
 
