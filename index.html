@@ -401,6 +401,7 @@ const enabled=!!(dbReady&&wpPrefs.motion&&!document.hidden&&!wpMotionQuery?.matc
 for(const id of ['wpLiveScene','wpSettingsPreview']){let el=$(id);if(el)el.dataset.motion=enabled?'on':'off'}
 let preview=$('wpSettingsPreview');if(preview&&preview.dataset.scene!==mode){preview.innerHTML=wpArt(mode,'settings')+'<div class="wp-preview-label">'+esc(wallpaperModes.find(x=>x[0]===mode)?.[1]||'Original Daybook')+'</div>';preview.dataset.scene=mode}
 let current=$('wpCurrentTheme');if(current)current.textContent=wallpaperModes.find(x=>x[0]===mode)?.[1]||'Original Daybook';
+if(preview){document.querySelectorAll('.wpchoices .wpchoice').forEach((button,i)=>{let active=wallpaperModes[i]?.[0]===mode;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active))})}
 };
 const wpManualSettings=wallpaperSettings;
 wallpaperSettings=function(){const mode=wpActiveMode();let saved=wpPrefs.mode,html;try{wpPrefs.mode=mode;html=wpManualSettings()}finally{wpPrefs.mode=saved}
