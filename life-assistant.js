@@ -318,10 +318,43 @@ function ai4Value(v,k,op){
  if(typeof v==='object')return JSON.stringify(v,null,2);
  return String(v)
 }
+
+/* Full-size approval window, using the original validated proposal batch. */
+let aiReviewOpenId=null,aiReviewReturnFocus=null,aiReviewApplying=false;
+function ai4Reviewable(m){return m?.who==='assistant'&&m.aiActionStatus==='pending'&&m.aiReviewVersion===4&&Array.isArray(m.aiReview)&&m.aiReview.length>0&&Number.isSafeInteger(m.id)}
 function ai4ReviewHTML(m){
  if(m.who!=='assistant'||m.aiActionStatus!=='pending')return '';
- if(!Array.isArray(m.aiReview)||m.aiReviewVersion!==4)return '<div class="small">This older proposal cannot be applied. Ask the assistant again to get a before/after preview.</div>';
- return '<div class="ai4-review"><b>Review before applying</b><p class="small">Nothing has been changed. Approving applies this exact batch. If the saved records have changed, the batch is blocked.</p>'+m.aiReview.map(op=>'<section class="ai4-change"><div class="row"><b>'+esc(op.label)+'</b><span class="small">'+(op.before?'Update':'New')+(op.date?' · '+esc(op.date):'')+'</span></div><div class="ai4-diff"><div class="ai4-diff-head"><b>Field</b><b>Before</b><b>After</b></div>'+ai4PreviewRows(op).map(x=>'<div class="ai4-diff-row"><span>'+esc(x.key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^n$/,'nutrition'))+'</span><span>'+esc(ai4Value(x.before,x.key,op))+'</span><span>'+esc(ai4Value(x.after,x.key,op))+'</span></div>').join('')+'</div></section>').join('')+'<div class="inline"><button type="button" class="primary" onclick="ai4Approve('+m.id+')">Approve & apply changes</button><button type="button" class="secondary" onclick="ai4Dismiss('+m.id+')">Dismiss</button></div></div>'
+ if(!ai4Reviewable(m))return '<div class="small">This older proposal cannot be applied. Ask the assistant again to get a before/after preview.</div>';
+ const added=m.aiReview.filter(o=>o.before==null).length;
+ return '<div class="ai-review-link"><b>Changes ready to review</b><p class="small">'+m.aiReview.length+' records · '+added+' new · '+(m.aiReview.length-added)+' updates</p><button type="button" class="primary" onclick="aiOpenReview('+m.id+')">Review changes '+ic('right')+'</button></div>'
+}
+function aiReviewBody(m){
+ const added=m.aiReview.filter(o=>o.before==null).length;
+ return '<header class="ai-review-header"><div><p class="eyebrow">PESHPLAN ASSISTANT</p><h2 id="modalTitle">Review proposed changes</h2><p class="small">Nothing has been saved. Review the full batch before approving.</p></div><button type="button" class="iconbtn" aria-label="Close review" onclick="closeModal()">'+ic('close')+'</button></header><div class="ai-review-totals"><div><strong>'+m.aiReview.length+'</strong><span>Records</span></div><div><strong>'+added+'</strong><span>New</span></div><div><strong>'+(m.aiReview.length-added)+'</strong><span>Updates</span></div></div><div class="ai-review-scroll" tabindex="0" aria-label="Proposed record changes">'+m.aiReview.map((op,i)=>'<section class="ai-review-record"><div class="ai-review-record-heading"><span class="ai-review-number">'+(i+1)+'</span><div><h3>'+esc(op.label)+'</h3><p class="small">'+(op.before?'Update existing record':'New record')+(op.date?' · '+esc(op.date):'')+'</p></div></div><div class="ai-review-columns"><span>Field</span><span>Before</span><span>After</span></div>'+ai4PreviewRows(op).map(x=>'<div class="ai-review-field"><div class="ai-review-field-name">'+esc(x.key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^n$/,'nutrition'))+'</div><div class="ai-review-before"><span class="ai-review-mobile-label">Before</span>'+esc(ai4Value(x.before,x.key,op))+'</div><div class="ai-review-after"><span class="ai-review-mobile-label">After</span>'+esc(ai4Value(x.after,x.key,op))+'</div></div>').join('')+'</section>').join('')+'</div><footer class="ai-review-footer"><p class="small">Approval applies the entire batch. If affected records have changed since this preview, approval is blocked.</p><div class="ai-review-footer-actions"><button type="button" class="textbtn" onclick="closeModal()">Review later</button><button type="button" class="secondary" onclick="aiDismissReview('+m.id+')">Dismiss proposal</button><button type="button" class="primary" id="ai-review-approve" onclick="aiApproveReview('+m.id+')">Approve &amp; apply '+m.aiReview.length+' changes</button></div></footer>'
+}
+function aiOpenReview(id){
+ const m=chat.find(x=>x.id===id);if(!ai4Reviewable(m))return toast('This proposal is no longer pending.');
+ const back=$('modalback'),modal=$('modal');if(!back||!modal||!back.hidden)return;
+ aiReviewReturnFocus=document.activeElement;aiReviewOpenId=id;
+ modal.classList.add('ai-review-modal');modal.innerHTML=aiReviewBody(m);back.classList.add('ai-review-overlay');back.hidden=false;
+ modal.querySelector('.ai-review-scroll')?.focus();
+}
+function aiCloseReviewCleanup(){
+ if(aiReviewOpenId===null)return;
+ aiReviewOpenId=null;$('modal')?.classList.remove('ai-review-modal');$('modalback')?.classList.remove('ai-review-overlay');
+ const focus=aiReviewReturnFocus;aiReviewReturnFocus=null;if(focus?.isConnected)focus.focus();
+}
+async function aiApproveReview(id){
+ if(aiReviewApplying||aiReviewOpenId!==id)return;
+ const m=chat.find(x=>x.id===id);if(!ai4Reviewable(m))return;
+ aiReviewApplying=true;closeModal();
+ try{await ai4Approve(id)}finally{aiReviewApplying=false}
+}
+function aiDismissReview(id){if(aiReviewOpenId!==id||aiReviewApplying)return;closeModal();ai4Dismiss(id)}
+function aiInstallReviewWindow(){
+ const oldClose=closeModal;closeModal=function(){oldClose();aiCloseReviewCleanup()};
+ const oldFrame=modalFrame;modalFrame=function(title,body){aiCloseReviewCleanup();return oldFrame(title,body)};
+ document.addEventListener('keydown',e=>{if(aiReviewOpenId===null||e.key!=='Tab')return;const modal=$('modal'),nodes=[...modal.querySelectorAll('button:not([disabled]),[tabindex="0"]')];if(!nodes.length)return;const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
 }
 function ai4Commit(s){({days,activityLibrary,exerciseLibrary,mealLibrary,routines,longTargets,suggestions,groupTemplates}=s);life=lifeNormalize(s.lifePlanning)}
 async function ai4Approve(id){
@@ -370,12 +403,14 @@ function ai4Context(question){
  return ctx
 }
 function installAssistantV4(){
+ aiInstallReviewWindow();
  const previousChat=assistantChat;assistantChat=function(){return previousChat()+'<p class="small">Assistant v7 · '+(dbShare?'App access enabled · All changes require approval':'App context sharing is off · Enable it in Settings to propose changes')+'</p>'};
  aiDirectPermission=()=>false;aiActionControls=ai4ReviewHTML;approveAiActions=ai4Approve;dismissAiActions=ai4Dismiss;buildAiContext=ai4Context;
  askCat=async function(i,explicitProposal=false){
    if(dbAiBusy)return;const prompts=['Review my day','How is my nutrition?','What have I achieved?','What should I do next?'],q=prompts[i]||$('question')?.value.trim();if(!q)return;if(!navigator.onLine){toast('The assistant needs an internet connection.');return}
    const requestDate=selected,deviceDate=dbDate(),deviceTime=localLogTime(),requested=!!dbShare,msg={id:newId(),who:'user',text:q.slice(0,4000)};
    let ctx;try{ctx=dbShare?ai4Context(q):null}catch(e){toast(e.message);return}
+   let reviewId=null;
    dbAiBusy=true;chat.push(msg);aiLatest=true;render();
    try{
      await dbEnsure();const res=await fetch(PROJECT+'/functions/v1/peshplan-assistant',{method:'POST',headers:dbHeaders(),body:JSON.stringify({protocol:7,messages:ai4RequestHistory(chat.slice(0,-1)).slice(-11).concat(msg).map(m=>({role:m.who==='user'?'user':'assistant',content:m.text.slice(0,2600)})),context:ctx,clientDate:deviceDate,clientTime:deviceTime,selectedDate:requestDate,requested,explicitProposal:explicitProposal===true})});const j=await res.json();if(!res.ok||typeof j.reply!=='string')throw Error(j.error||'Assistant unavailable');
@@ -386,10 +421,10 @@ function installAssistantV4(){
      if(Array.isArray(j.actions)&&j.actions.length){
        if(j.protocol!==7)reply.text+='\n\nThis assistant version cannot safely review changes. Reopen the app.';
        else if(!dbShare)reply.text+='\n\nNo changes proposed: enable app context to identify saved records.';
-       else try{const actions=j.actions.map(ai4Action),stamp=new Date().toISOString(),staged=ai4Prepare(actions,msg.id,stamp,ai4State(),deviceDate,deviceTime);Object.assign(reply,{aiActions:actions,aiRequestId:msg.id,aiActionStatus:'pending',aiReviewVersion:4,aiRequested:true,aiReviewStamp:stamp,aiReviewTime:deviceTime,aiReview:staged.changes});reply.text+='\n\nReview the actual before and after values below. Nothing has been applied.'}catch(e){reply.text+='\n\nNo changes proposed: '+String(e.message).slice(0,300)}
+       else try{const actions=j.actions.map(ai4Action),stamp=new Date().toISOString(),staged=ai4Prepare(actions,msg.id,stamp,ai4State(),deviceDate,deviceTime);Object.assign(reply,{aiActions:actions,aiRequestId:msg.id,aiActionStatus:'pending',aiReviewVersion:4,aiRequested:true,aiReviewStamp:stamp,aiReviewTime:deviceTime,aiReview:staged.changes});reply.text+='\n\nReview the proposed changes in the approval window. Nothing has been applied.'}catch(e){reply.text+='\n\nNo changes proposed: '+String(e.message).slice(0,300)}
      }
      if(j.protocol===7&&requested&&dbShare&&(!j.actions||!j.actions.length)&&ai4Requested(q,chat.slice(0,-1)))reply.text+='\n\nNo record changes were proposed. Nothing was saved.';
-     chat.push(reply);
-   }catch(e){chat=chat.filter(m=>m.id!==msg.id);toast('Assistant: '+String(e.message).slice(0,180))}finally{dbAiBusy=false;aiLatest=true;render()}
+     chat.push(reply);if(ai4Reviewable(reply))reviewId=reply.id;
+   }catch(e){chat=chat.filter(m=>m.id!==msg.id);toast('Assistant: '+String(e.message).slice(0,180))}finally{dbAiBusy=false;aiLatest=true;render();if(reviewId!==null&&(assistantOpen||page==='assistant')&&$('modalback').hidden)aiOpenReview(reviewId)}
  };
 }
