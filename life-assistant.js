@@ -340,9 +340,10 @@ async function ai4Approve(id){
 function ai4Dismiss(id){const m=chat.find(x=>x.id===id);if(!m||m.aiActionStatus!=='pending')return;m.aiActionStatus='dismissed';m.text+='\n\nDismissed. No records changed.';aiLatest=true;render()}
 function ai4Context(question){
  const q=String(question).toLowerCase(),previous=chat.filter(m=>m.who==='user'&&!ai4Retry(m.text)).slice(-4).map(m=>m.text).join(' '),topic=(ai4Retry(q)||q.length<90?q+' '+previous.toLowerCase():q);
- const finance=/\b(finance|financial|bill|bills|budget|budgets|balance|bank|account|accounts|payment|transaction|transactions|subscription|debt|savings|money|expense|income|mortgage|spent|paid|price)\b/.test(topic)||page==='finance'&&ai4Requested(q,chat);
- const food=/\b(meal|meals|recipe|recipes|breakfast|lunch|dinner|snack|food|nutrition|nutrient|nutrients|calories|protein|drink|drinks|water|ingredient|ingredients|pantry|shopping|calypso|calippo|eat|eaten|ate)\b/.test(topic)||page==='nutrition';
- const planning=/\b(routine|routines|target|targets|goal|goals|plan|planning|template|group|schedule|progress)\b/.test(topic)||page==='planning';
+ const namedIn=(list)=>list.some(x=>{const n=String(x.name||x.description||x.category||'').toLowerCase().trim();return n.length>=4&&q.includes(n)});
+ const finance=/\b(finance|financial|bill|bills|budget|budgets|balance|bank|account|accounts|payment|transaction|transactions|subscription|debt|savings|money|expense|income|mortgage|spent|paid|price|cost|salary)\b/.test(topic)||page==='finance'||namedIn([...life.accounts,...life.recurring,...life.budgets,...life.moneyGoals]);
+ const food=/\b(meal|meals|recipe|recipes|breakfast|lunch|dinner|snack|food|nutrition|nutrient|nutrients|calories|protein|drink|drinks|water|ingredient|ingredients|pantry|shopping|calypso|calippo|eat|eaten|ate)\b/.test(topic)||page==='nutrition'||namedIn([...mealLibrary,...life.ingredients]);
+ const planning=/\b(routine|routines|target|targets|goal|goals|plan|planning|template|group|schedule|progress)\b/.test(topic)||page==='planning'||namedIn([...routines,...longTargets,...groupTemplates]);
  const short=(v,n=160)=>String(v??'').slice(0,n),dates=[...new Set([selected,dbDate(),add(dbDate(),1),add(dbDate(),-1),...(/\b(shopping|meal|meals|recipe|recipes|food|nutrition)\b/.test(topic)?[2,3,4,5,6].map(n=>add(dbDate(),n)):[]),...(q.match(/20\d{2}-\d{2}-\d{2}/g)||[]).filter(aiValidDate).slice(0,4)])];
  const rank=x=>{let n=String(x.name||x.description||x.category||'').toLowerCase();return n&&topic.includes(n)?100:n&&n.split(/\W+/).some(w=>w.length>3&&topic.includes(w))?10:0};
  const ordered=(xs,limit=200)=>xs.slice().sort((a,b)=>rank(b)-rank(a)).slice(0,limit);
@@ -367,15 +368,15 @@ function ai4Context(question){
  return ctx
 }
 function installAssistantV4(){
- const previousChat=assistantChat;assistantChat=function(){return previousChat()+'<p class="small">Assistant v6 · Planning, fitness, nutrition and finance · Approval required</p>'};
+ const previousChat=assistantChat;assistantChat=function(){return previousChat().replace('<button class="primary">Send</button>','<button class="primary">Send</button><button type="button" class="secondary" onclick="askCat(undefined,true)" title="Explicitly request a proposal for the typed instruction">Propose changes</button>')+'<p class="small">Assistant v6 · Planning, fitness, nutrition and finance · Approval required</p>'};
  aiDirectPermission=()=>false;aiActionControls=ai4ReviewHTML;approveAiActions=ai4Approve;dismissAiActions=ai4Dismiss;buildAiContext=ai4Context;
- askCat=async function(i){
+ askCat=async function(i,explicitProposal=false){
    if(dbAiBusy)return;const prompts=['Review my day','How is my nutrition?','What have I achieved?','What should I do next?'],q=prompts[i]||$('question')?.value.trim();if(!q)return;if(!navigator.onLine){toast('The assistant needs an internet connection.');return}
-   const requestDate=selected,deviceDate=dbDate(),deviceTime=localLogTime(),requested=ai4Requested(q,chat),msg={id:newId(),who:'user',text:q.slice(0,4000)};
+   const requestDate=selected,deviceDate=dbDate(),deviceTime=localLogTime(),requested=ai4Requested(q,chat)||(explicitProposal===true&&!/\b(?:delete|erase|wipe|purge|clear all|remove all|do not|don't|dont|never)\b/i.test(q)),msg={id:newId(),who:'user',text:q.slice(0,4000)};
    let ctx;try{ctx=dbShare?ai4Context(q):null}catch(e){toast(e.message);return}
    dbAiBusy=true;chat.push(msg);aiLatest=true;render();
    try{
-     await dbEnsure();const res=await fetch(PROJECT+'/functions/v1/peshplan-assistant',{method:'POST',headers:dbHeaders(),body:JSON.stringify({protocol:6,messages:ai4RequestHistory(chat.slice(0,-1)).slice(-11).concat(msg).map(m=>({role:m.who==='user'?'user':'assistant',content:m.text.slice(0,2600)})),context:ctx,clientDate:deviceDate,clientTime:deviceTime,selectedDate:requestDate,requested})});const j=await res.json();if(!res.ok||typeof j.reply!=='string')throw Error(j.error||'Assistant unavailable');
+     await dbEnsure();const res=await fetch(PROJECT+'/functions/v1/peshplan-assistant',{method:'POST',headers:dbHeaders(),body:JSON.stringify({protocol:6,messages:ai4RequestHistory(chat.slice(0,-1)).slice(-11).concat(msg).map(m=>({role:m.who==='user'?'user':'assistant',content:m.text.slice(0,2600)})),context:ctx,clientDate:deviceDate,clientTime:deviceTime,selectedDate:requestDate,requested,explicitProposal:explicitProposal===true})});const j=await res.json();if(!res.ok||typeof j.reply!=='string')throw Error(j.error||'Assistant unavailable');
      if(!dbReady||$('app').hidden)return;
      const reply={id:newId(),who:'assistant',text:j.reply.slice(0,12000),aiClientVersion:6,aiServerVersion:j.protocol,aiRequested:requested};
      if(j.protocol!==6)reply.text+='\n\nClient/backend version mismatch. Reopen PeshPlan. No changes can be applied.';
