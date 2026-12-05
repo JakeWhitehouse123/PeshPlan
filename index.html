@@ -1123,7 +1123,7 @@ homeB=function(){
 homeC=homeB;homeD=homeB;
 
 
-</script><script src="./life-finance.js"></script><script src="./life-nutrition.js?v=15"></script><script src="./life-assistant.js?v=15"></script><script>
+</script><script src="./life-finance.js"></script><script src="./life-nutrition.js?v=16"></script><script src="./life-assistant.js?v=16"></script><script>
 function lifeCloud(row){const d=row?.payload?.daybook;if(d==null)return d;const v=row.payload.lifePlanning;if(v!=null&&(typeof v!=='object'||Array.isArray(v)||lifeKeys.some(k=>v[k]!==undefined&&!Array.isArray(v[k]))))throw Error('Finance and recipe data format not recognised');return {...d,lifePlanning:lifeNormalize(v)}}
 
 /* Unified three-pillar navigation; old modules remain available. */
