@@ -1,7 +1,7 @@
 
 /* Ingredient-based recipes, meal plans and shopping. */
-const recipeFor=id=>life.recipes.find(r=>r.mealId===id);
-const mealById=id=>mealLibrary.find(t=>t.id===id&&!t.drink);
+const recipeFor=id=>life.recipes.find(r=>String(r.mealId)===String(id));
+const mealById=id=>mealLibrary.find(t=>String(t.id)===String(id)&&!t.drink);
 const mealCmd=(fn,id)=>fn+'('+esc(JSON.stringify(id))+')';
 function recipeCalc(r){
  const n={},missing=[],lines=r?.lines||[],servings=Number(r?.servings)||1;let cost=0,knownCost=lines.length>0;
@@ -53,7 +53,7 @@ function shoppingPage(){let ks=lifeWeek(),s=shoppingCalc(ks[0],ks[6]),known=s.it
 function finFoodSummary(start,end){let actual=Object.entries(days).filter(([d])=>d>=start&&d<=end).flatMap(([,d])=>d.items.filter(r=>r.kind==='Meal'&&r.done&&!r.drink)),costed=actual.filter(r=>r.costPerServing!=null),p=plannedSummary(start,end),grocery=lifeSum(life.transactions.filter(t=>t.kind==='expense'&&t.category==='Groceries'&&t.date>=start&&t.date<=end),t=>t.amount);return '<div class="metricline"><span>Actual grocery spending</span><b>'+money(grocery)+'</b></div><div class="metricline"><span>Planned meal consumption cost</span><b>'+(p.known?money(p.cost):'—')+'</b></div><div class="metricline"><span>Logged meal consumption cost</span><b>'+(costed.length?money(lifeSum(costed,r=>Math.round(r.costPerServing*(r.portion||1)))):'—')+'</b></div><p class="small">'+costed.length+' / '+actual.length+' eaten meals have a saved cost. Grocery spending and consumed food estimates are never added together.</p>'}
 const lifeOldMeal=currentMeal;currentMeal=function(){return mealEffective(lifeOldMeal())};
 const lifeOldMake=makeMeal;makeMeal=function(t,...args){let r=lifeOldMake(t,...args);if(t.costPerServing!=null)r.costPerServing=t.costPerServing;return r};
-const lifeOldStore=storeRecord;storeRecord=function(r){let old=days[activeFormDate]?.items.find(x=>x.id===r.id);if(r.kind==='Meal'&&old?.kind==='Meal'&&$('mealSelect')?.value==='snapshot'){if(old.costPerServing!=null)r.costPerServing=old.costPerServing;if(old.mealPlanId!=null)r.mealPlanId=old.mealPlanId}lifeOldStore(r)};
+const lifeOldStore=storeRecord;storeRecord=function(r){let old=days[activeFormDate]?.items.find(x=>x.id===r.id);if(r.kind==='Meal'&&old?.kind==='Meal'){if($('mealSelect')?.value==='snapshot'&&old.costPerServing!=null)r.costPerServing=old.costPerServing;if(old.mealPlanId!=null)r.mealPlanId=old.mealPlanId}lifeOldStore(r)};
 const lifeOldDetails=recordDetails;recordDetails=function(r){return lifeOldDetails(r)+(r.kind==='Meal'&&r.costPerServing!=null?' · '+money(Math.round(r.costPerServing*(r.portion||1))):'')};
 const lifeOldNutrition=nutritionPage;nutritionPage=function(){
  const tabs=[['day','Daily food log'],['library','Recipes'],['ingredients','Ingredients'],['planner','Meal planner'],['shopping','Shopping list'],['pantry','Pantry'],['drinks','Drinks'],['trends','Nutrition trends']];
