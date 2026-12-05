@@ -6,6 +6,7 @@ const ai4Fields={
  goal:['name','link','time','plannedMins','done'],
  log:['name','kind','libraryRef','time','mins','notes','context','portion','slot','volumeMl','drinkCategory','nutrients','nutritionSource','measurements','reps','sets','kg','distance','done','goalRef','mealPlanRef'],
  meal_plan:['mealRef','date','slot','time','portion','notes'],
+ shopping_list:['items'],
  meal_template:['name','serving','ingredients','drink','drinkCategory','volumeMl','nutrients','nutritionSource'],
  recipe:['name','serving','servings','slot','minutes','method','source','page','dietary','notes','lines','nutrients','nutritionSource','manualCost'],
  ingredient:['name','category','unit','pack','price','priceDate','store','nutrients','nutritionSource'],
@@ -24,7 +25,7 @@ const ai4Fields={
  account:['name','type','opening','start','notes'],
  suggestion:['text']
 };
-const ai4Labels={goal:'Daily goal',log:'Logged record',meal_plan:'Meal plan',meal_template:'Food or drink template',recipe:'Recipe',ingredient:'Ingredient',pantry:'Pantry stock',activity:'Activity template',exercise:'Exercise template',routine:'Weekly routine',group:'Group template',target:'Long-term target',target_progress:'Target progress',checkin:'Daily check-in',transaction:'Transaction',recurring:'Recurring payment',budget:'Monthly budget',money_goal:'Financial goal',account:'Account',suggestion:'Suggestion'};
+const ai4Labels={goal:'Daily goal',log:'Logged record',meal_plan:'Meal plan',shopping_list:'Shopping list',meal_template:'Food or drink template',recipe:'Recipe',ingredient:'Ingredient',pantry:'Pantry stock',activity:'Activity template',exercise:'Exercise template',routine:'Weekly routine',group:'Group template',target:'Long-term target',target_progress:'Target progress',checkin:'Daily check-in',transaction:'Transaction',recurring:'Recurring payment',budget:'Monthly budget',money_goal:'Financial goal',account:'Account',suggestion:'Suggestion'};
 const ai4Collections={meal_plan:'mealPlans',recipe:'recipes',ingredient:'ingredients',pantry:'pantry',transaction:'transactions',recurring:'recurring',budget:'budgets',money_goal:'moneyGoals',account:'accounts'};
 const ai4Roots={activity:'activityLibrary',exercise:'exerciseLibrary',meal_template:'mealLibrary',routine:'routines',group:'groupTemplates',target:'longTargets',suggestion:'suggestions'};
 const ai4MoneyEntities=['transaction','recurring','budget','money_goal','account'];
@@ -43,17 +44,21 @@ function ai4Action(a){
  if(!ai4Obj(a)||a.type!=='change'||!ai4Own(ai4Fields,a.entity)||!['create','update'].includes(a.operation)||!aiValidDate(a.date))ai4Fail('Unsupported or invalid action');
  const name=ai4String(a.name,'record name',150),ref=ai4String(a.ref,'reference',180,true);
  if(a.operation==='create'&&ref||a.operation==='update'&&a.entity!=='checkin'&&!ref)ai4Fail('An exact existing record ID is required for updates');
+ if(a.entity==='shopping_list'&&a.operation!=='create')ai4Fail('Add new shopping items; edits must be explicitly reviewed separately');
  if(['target_progress','checkin'].includes(a.entity)&&a.operation!=='update')ai4Fail('Use an update for this record');
  let changes;try{changes=typeof a.changes==='string'?JSON.parse(a.changes):a.changes}catch{ai4Fail('Invalid changes')}
  if(!ai4Obj(changes)||!Object.keys(changes).length||JSON.stringify(changes).length>8000||Object.keys(changes).some(k=>!ai4Fields[a.entity].includes(k)))ai4Fail('Unsupported fields for '+ai4Labels[a.entity]);
  return {type:'change',entity:a.entity,operation:a.operation,name,ref,date:a.date,changes:ai4Clone(changes)};
 }
+function ai4Retry(q){return /^(?:try\s*now|try\s+again|retry|try it again|can you try again|try it now)[.!?\s]*$/i.test(String(q||'').trim())}
+function ai4RequestHistory(history=[]){return history.filter(m=>m.who==='user'?!ai4Retry(m.text):!/\b(?:read.only|no shopping.list edit|no action for editing the shopping list|can't add the ingredients|cannot safely review changes|nothing was added)\b/i.test(m.text||''))}
 function ai4Requested(q,history=[]){
  const t=String(q||'').trim().toLowerCase();
+ if(ai4Retry(t)){const prior=history.filter(m=>m.who==='user'&&!ai4Retry(m.text)).at(-1);return !!prior&&ai4Requested(prior.text,history.slice(0,history.indexOf(prior)))}
  if(/\b(?:do not|don't|dont|never|without|instead of)\s+(?:add|create|change|update|edit|delete|remove|log|record|complete|set|mark|adjust)\b/.test(t))return false;
  if(/\b(?:delete|erase|wipe|purge|clear all|remove all)\b/.test(t))return false;
  const command=/^(?:(?:yes|yeah|yep|yh|ok|okay|sure|right)[,!.:\s]+)?(?:(?:please|just|also|now)\s+)*(?:(?:can|could|would|will)\s+you\s+|i\s+(?:want|need)\s+you\s+to\s+)?(?:(?:please|just|also|now)\s+)*(?:add|create|make|put|plan|schedule|log|record|track|update|edit|change|correct|fix|fill|set|adjust|increase|decrease|reduce|mark|complete|tick|rename|move|reschedule|save)\b/;
- if(command.test(t)&&!/\b(?:suggest|recommend|show|explain|how (?:can|do|should))\b/.test(t.slice(0,45)))return true;
+ if((command.test(t)||/\b(?:can|could|would|will) you (?:now |please )?(?:add|create|update|edit|change|log|record|plan|set|adjust|save)\b/.test(t))&&!/\b(?:suggest|recommend|show|explain|how (?:can|do|should))\b/.test(t.slice(0,45)))return true;
  if(/^(?:i (?:ate|drank|did|had|finished|completed|walked|ran|read|spent|paid|bought))\b/.test(t))return true;
  // A bare affirmative is only permission to propose a previously offered action,
  // not to make the change. Actual approval is a separate click.
@@ -126,6 +131,18 @@ function ai4Prepare(actions,requestId,stamp,base=ai4State(),currentDate=dbDate()
  function checkLabel(old,a){if(old&&ai4Name(old)&&!ai4SameName(ai4Name(old),a.name))ai4Fail('Name does not match the record ID: '+a.name)}
  function completeRecord(r,old,p){if(ai4Own(p,'done')&&p.done===false&&old?.done)ai4Fail('Uncompleting records must be done manually');if(r.done&&(!old||!old.done))r.completedAt=stamp;return r}
  for(const raw of actions){const a=ai4Action(raw),e=a.entity,p=a.changes,creating=a.operation==='create',date=a.date,label=ai4Labels[e]+': '+a.name;
+   if(e==='shopping_list'){
+     if(!Array.isArray(p.items)||!p.items.length||p.items.length>20)ai4Fail('Supply 1–20 shopping items per batch');
+     const week=add(date,-((dayDate(date).getDay()+6)%7)),list=s.lifePlanning.shoppingChecks,seen=new Set();
+     for(const x of p.items){if(!ai4Obj(x)||Object.keys(x).some(k=>!['ingredientRef','name','qty','unit'].includes(k)))ai4Fail('Invalid shopping item');let name=str(x.name,'shopping item name',150),unit=ai4Enum(x.unit,['g','ml','items','packs'],'shopping unit'),amount=number(x.qty,'purchase quantity',.01,100000),ingredient=null;
+       if(x.ingredientRef){const ing=ai4Find(s.lifePlanning.ingredients,x.ingredientRef,'i:');if(!ing||ing.unit!==unit||!ai4SameName(ing.name,name))ai4Fail('Shopping ingredient name or unit does not match the library');ingredient=ing.id;name=ing.name}
+       else{const match=s.lifePlanning.ingredients.filter(i=>ai4SameName(i.name,name)&&i.unit===unit);if(match.length===1)ingredient=match[0].id}
+       const key=ingredient==null?name.toLowerCase()+'|'+unit:'id:'+ingredient;if(seen.has(key))ai4Fail('Combine duplicate shopping items');seen.add(key);
+       const old=list.find(r=>r.week===week&&(ingredient!=null?r.ingredient===ingredient:r.ingredient==null&&String(r.manualName||'').toLowerCase()===name.toLowerCase()&&r.manualUnit===unit));
+       if(old?.manualQty>0){if(old.manualQty===amount)continue;ai4Fail(name+' is already on the shopping list; edit the existing quantity manually')}
+       put(['lifePlanning','shoppingChecks'],{...(old||{}),id:old?.id??id(),ingredient,week,manualName:name,manualUnit:unit,manualQty:amount,checked:old?.checked??false},'Shopping item: '+name,week);
+     }continue
+   }
    if(e==='checkin'){if(date>currentDate)ai4Fail('Cannot check in for a future date');const d=ai4Clone(s.days[date]||{energy:null,note:'',items:[],goals:[]});const c=patch(e,p,d);dayPut(date,{...d,...c},label);continue}
    if(e==='target_progress'){const old=locate(a,s.longTargets,'target:');checkLabel(old,a);if(old.metric!=='manual'||date<old.start||date>old.end||date>currentDate)ai4Fail('Manual progress date is outside this target');const value=number(p.value,'progress',0,1e8);put(['longTargets'],{...old,entries:{...(old.entries||{}),[date]:value}},label,date);continue}
    if(e==='goal'||e==='log'){
@@ -288,11 +305,11 @@ async function ai4Approve(id){
 }
 function ai4Dismiss(id){const m=chat.find(x=>x.id===id);if(!m||m.aiActionStatus!=='pending')return;m.aiActionStatus='dismissed';m.text+='\n\nDismissed. No records changed.';aiLatest=true;render()}
 function ai4Context(question){
- const q=String(question).toLowerCase(),previous=chat.filter(m=>m.who==='user').at(-1)?.text||'',topic=q.length<65?q+' '+previous.toLowerCase():q;
+ const q=String(question).toLowerCase(),previous=chat.filter(m=>m.who==='user'&&!ai4Retry(m.text)).at(-1)?.text||'',topic=(ai4Retry(q)||q.length<65?q+' '+previous.toLowerCase():q);
  const finance=/\b(finance|financial|bill|bills|budget|budgets|balance|bank|account|accounts|payment|transaction|transactions|subscription|debt|savings|money|expense|income|mortgage|spent|paid|price)\b/.test(topic)||page==='finance'&&ai4Requested(q,chat);
  const food=/\b(meal|meals|recipe|recipes|breakfast|lunch|dinner|snack|food|nutrition|nutrient|nutrients|calories|protein|drink|drinks|water|ingredient|ingredients|pantry|shopping|calypso|calippo|eat|eaten|ate)\b/.test(topic)||page==='nutrition';
  const planning=/\b(routine|routines|target|targets|goal|goals|plan|planning|template|group|schedule|progress)\b/.test(topic)||page==='planning';
- const short=(v,n=160)=>String(v??'').slice(0,n),dates=[...new Set([selected,dbDate(),add(dbDate(),1),add(dbDate(),-1),...(q.match(/20\d{2}-\d{2}-\d{2}/g)||[]).filter(aiValidDate).slice(0,4)])];
+ const short=(v,n=160)=>String(v??'').slice(0,n),dates=[...new Set([selected,dbDate(),add(dbDate(),1),add(dbDate(),-1),...(/\b(shopping|meal|meals|recipe|recipes|food|nutrition)\b/.test(topic)?[2,3,4,5,6].map(n=>add(dbDate(),n)):[]),...(q.match(/20\d{2}-\d{2}-\d{2}/g)||[]).filter(aiValidDate).slice(0,4)])];
  const rank=x=>{let n=String(x.name||x.description||x.category||'').toLowerCase();return n&&topic.includes(n)?100:n&&n.split(/\W+/).some(w=>w.length>3&&topic.includes(w))?10:0};
  const ordered=(xs,limit=200)=>xs.slice().sort((a,b)=>rank(b)-rank(a)).slice(0,limit);
  const cleanN=n=>Object.fromEntries(nutrientDefs.filter(([k])=>typeof n?.[k]==='number'&&Number.isFinite(n[k])).map(([k])=>[k,Math.round(n[k]*1000)/1000]));
@@ -305,6 +322,7 @@ function ai4Context(question){
  activities:map(activityLibrary,'a:',['name','category','kind','fields'],200),exercises:map(exerciseLibrary,'e:',['name','category'],200),
  routines:map(routines,'routine:',['name','start','items'],40),groups:map(groupTemplates,'group:',['name','items'],40),targets:map(longTargets,'target:',['name','link','metric','unit','amount','start','end'],60),
  ingredients:food?map(life.ingredients,'i:',['name','category','unit','pack','price','n'],150):[],pantry:food?map(life.pantry,'pantry:',['ingredient','qty','location','expiry'],80):[]};
+ if(/\bshopping\b/.test(topic)||page==='nutrition'&&nutritionTab==='shopping'){const week=lifeWeek(dbDate())[0],end=add(week,6),nextWeek=add(week,7);ctx.shopping={week,nextWeek,items:life.shoppingChecks.filter(x=>[week,nextWeek,lifeWeek(selected)[0]].includes(x.week)&&x.manualQty>0).map(x=>({id:'shop:'+x.id,name:x.manualName||lifeFind('ingredients',x.ingredient)?.name,qty:x.manualQty,unit:x.manualUnit,week:x.week,checked:x.checked})),calculated:shoppingCalc(week,end).items.map(x=>({name:x.i.name,ingredientRef:'i:'+x.i.id,qty:x.need,unit:x.i.unit})),note:'Shopping list accepts one shopping_list create action containing up to 20 items. Default shopping trip is today unless specified, even if meals span two weeks. No need to create ingredients just to add shopping items.'};ctx.ingredients=ordered(life.ingredients,150).map(x=>({id:'i:'+x.id,name:short(x.name),unit:x.unit,pack:x.pack,price:x.price}));}
  if(finance){ctx.accounts=map(life.accounts,'account:',['name','type','opening','start'],40);ctx.transactions=map(life.transactions.slice().sort((a,b)=>String(b.date).localeCompare(a.date)),'tx:',['description','kind','amount','date','account','to','category','recurringId','dueDate'],60);ctx.recurring=map(life.recurring,'recurring:',['name','kind','amount','frequency','start','end','renewal','account','category'],80);ctx.budgets=map(life.budgets,'budget:',['category','amount'],60);ctx.moneyGoals=map(life.moneyGoals,'moneygoal:',['name','kind','target','progress','date','monthlyContribution','minimum','rate'],50)}
  // Keep relevant catalogues ahead of unrelated details. Always bounded to edge limit.
  const order=finance?['ingredients','pantry','groups','routines','targets','exercises','activities','mealLibrary','mealPlans','transactions','recurring','budgets','moneyGoals','accounts']:food?['exercises','activities','groups','routines','targets','pantry','ingredients','mealPlans','mealLibrary']:planning?['ingredients','pantry','mealLibrary','mealPlans','exercises','activities','groups','routines','targets']:['ingredients','pantry','groups','routines','targets','mealLibrary','mealPlans','exercises','activities'];
@@ -315,6 +333,7 @@ function ai4Context(question){
  return ctx
 }
 function installAssistantV4(){
+ const previousChat=assistantChat;assistantChat=function(){return previousChat()+'<p class="small">Assistant v5 · Shopping list enabled · All changes require approval</p>'};
  aiDirectPermission=()=>false;aiActionControls=ai4ReviewHTML;approveAiActions=ai4Approve;dismissAiActions=ai4Dismiss;buildAiContext=ai4Context;
  askCat=async function(i){
    if(dbAiBusy)return;const prompts=['Review my day','How is my nutrition?','What have I achieved?','What should I do next?'],q=prompts[i]||$('question')?.value.trim();if(!q)return;if(!navigator.onLine){toast('The assistant needs an internet connection.');return}
@@ -322,15 +341,18 @@ function installAssistantV4(){
    let ctx;try{ctx=dbShare?ai4Context(q):null}catch(e){toast(e.message);return}
    dbAiBusy=true;chat.push(msg);aiLatest=true;render();
    try{
-     await dbEnsure();const res=await fetch(PROJECT+'/functions/v1/peshplan-assistant',{method:'POST',headers:dbHeaders(),body:JSON.stringify({protocol:4,messages:chat.slice(-8).map(m=>({role:m.who==='user'?'user':'assistant',content:m.text.slice(0,4000)})),context:ctx,clientDate:deviceDate,clientTime:deviceTime,selectedDate:requestDate,requested})});const j=await res.json();if(!res.ok||typeof j.reply!=='string')throw Error(j.error||'Assistant unavailable');
+     await dbEnsure();const res=await fetch(PROJECT+'/functions/v1/peshplan-assistant',{method:'POST',headers:dbHeaders(),body:JSON.stringify({protocol:5,messages:ai4RequestHistory(chat.slice(0,-1)).slice(-11).concat(msg).map(m=>({role:m.who==='user'?'user':'assistant',content:m.text.slice(0,2600)})),context:ctx,clientDate:deviceDate,clientTime:deviceTime,selectedDate:requestDate,requested})});const j=await res.json();if(!res.ok||typeof j.reply!=='string')throw Error(j.error||'Assistant unavailable');
      if(!dbReady||$('app').hidden)return;
      const reply={id:newId(),who:'assistant',text:j.reply.slice(0,12000)};
+     if(j.protocol!==5)reply.text+='\n\nClient/backend version mismatch. Reopen PeshPlan. No changes can be applied.';
+     else if(requested&&!dbShare)reply.text+='\n\nEnable app context to propose changes.';
      if(Array.isArray(j.actions)&&j.actions.length){
-       if(j.protocol!==4)reply.text+='\n\nThis assistant version cannot safely review changes. Reopen the app.';
+       if(j.protocol!==5)reply.text+='\n\nThis assistant version cannot safely review changes. Reopen the app.';
        else if(!requested)reply.text+='\n\nNo changes proposed: ask explicitly to add or update the records.';
        else if(!dbShare)reply.text+='\n\nNo changes proposed: enable app context to identify saved records.';
        else try{const actions=j.actions.map(ai4Action),stamp=new Date().toISOString(),staged=ai4Prepare(actions,msg.id,stamp,ai4State(),deviceDate,deviceTime);Object.assign(reply,{aiActions:actions,aiRequestId:msg.id,aiActionStatus:'pending',aiReviewVersion:4,aiRequested:true,aiReviewStamp:stamp,aiReviewTime:deviceTime,aiReview:staged.changes});reply.text+='\n\nReview the actual before and after values below. Nothing has been applied.'}catch(e){reply.text+='\n\nNo changes proposed: '+String(e.message).slice(0,300)}
      }
+     if(j.protocol===5&&requested&&dbShare&&(!j.actions||!j.actions.length))reply.text+='\n\nNo actionable changes were returned. Nothing was saved.';
      chat.push(reply);
    }catch(e){chat=chat.filter(m=>m.id!==msg.id);toast('Assistant: '+String(e.message).slice(0,180))}finally{dbAiBusy=false;aiLatest=true;render()}
  };
