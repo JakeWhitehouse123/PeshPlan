@@ -84,5 +84,79 @@ function financePage(){
  }else{
  content=lifePanel('12-month cash forecast','Starting with recorded cash balances today. Includes unpaid scheduled income/expenses and future recorded entries; excludes estimates and transfers.', '<div class="life-scroll"><table class="life-table"><thead><tr><th>Month</th><th>Income</th><th>Outgoings</th><th>Projected cash</th></tr></thead><tbody>'+finForecast().map(r=>'<tr><td>'+esc(r.month)+'</td><td>'+money(r.income)+'</td><td>'+money(r.expense)+'</td><td>'+money(r.cash)+'</td></tr>').join('')+'</tbody></table></div><p class="small">Forecast is an estimate, not a bank balance. Enter expected irregular spending as one-off planned payments.</p>');
  }
- return heading('Finance','Manage your money, plan ahead and understand where it goes.',button('New transaction','finTransaction()'))+'<div class="row life-period">'+button('Previous month','setDate(lifeMonthAdd(selected,-1))','left','secondary')+'<b>'+esc(fmt(start,{month:'long',year:'numeric'}))+'</b>'+button('Next month','setDate(lifeMonthAdd(selected,1))','right','secondary')+'</div><nav class="finance-tabs activity-local-tabs" aria-label="Finance sections">'+[['overview','Overview'],['accounts','Accounts'],['transactions','Transactions'],['recurring','Bills & subscriptions'],['budgets','Budgets'],['goals','Savings & debt'],['forecast','Forecast']].map(([k,n])=>'<button type="button" class="activity-local-tab'+(financeTab===k?' is-current':'')+'" '+(financeTab===k?'aria-current="page" ':'')+'onclick="financeTab=\''+k+'\';render()">'+esc(n)+'</button>').join('')+'</nav>'+content;
+ return heading('Finance','Manage your money, plan ahead and understand where it goes.','<div class="row" style="flex-wrap:wrap;gap:8px">'+button('Scan receipt','finReceiptOpen()','camera','secondary')+button('New transaction','finTransaction()')+'</div>')+'<div class="row life-period">'+button('Previous month','setDate(lifeMonthAdd(selected,-1))','left','secondary')+'<b>'+esc(fmt(start,{month:'long',year:'numeric'}))+'</b>'+button('Next month','setDate(lifeMonthAdd(selected,1))','right','secondary')+'</div><nav class="finance-tabs activity-local-tabs" aria-label="Finance sections">'+[['overview','Overview'],['accounts','Accounts'],['transactions','Transactions'],['recurring','Bills & subscriptions'],['budgets','Budgets'],['goals','Savings & debt'],['forecast','Forecast']].map(([k,n])=>'<button type="button" class="activity-local-tab'+(financeTab===k?' is-current':'')+'" '+(financeTab===k?'aria-current="page" ':'')+'onclick="financeTab=\''+k+'\';render()">'+esc(n)+'</button>').join('')+'</nav>'+content;
+}
+
+
+/* Receipt capture: no photo is stored or uploaded until the user requests analysis. */
+icons.camera='<path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/>';
+let finReceiptEpoch=0,finReceiptBusy=false;
+function finReceiptOpen(){
+ const epoch=++finReceiptEpoch;finReceiptBusy=false;
+ modalFrame('Scan receipt','<div id="receiptCapture" data-epoch="'+epoch+'"><p class="small">Photograph one receipt or choose an existing photo. The AI reads the merchant, date, total and items; you review everything before saving.</p><p class="small">The selected image is sent to the AI service only when you press Analyse. It is not saved as a receipt attachment. AI usage shares your existing daily limit and may incur API charges. Cover unrelated personal or payment details before capture.</p><label for="receiptCamera">Take a photo</label><input id="receiptCamera" type="file" accept="image/*" capture="environment" onchange="finReceiptSelect(this)"><label for="receiptUpload">Or choose an existing image</label><input id="receiptUpload" type="file" accept="image/*" onchange="finReceiptSelect(this)"><p id="receiptStatus" class="small" role="status" aria-live="polite">No photo selected.</p><button id="receiptAnalyse" type="button" class="primary" disabled onclick="finReceiptAnalyse()">Analyse receipt</button><button type="button" class="secondary" onclick="finTransaction()">Enter manually</button></div>');
+}
+function finReceiptSelect(el){
+ if(finReceiptBusy)return;
+ const other=$(el.id==='receiptCamera'?'receiptUpload':'receiptCamera');if(other)other.value='';
+ const file=el.files?.[0],status=$('receiptStatus'),go=$('receiptAnalyse');
+ if(!status||!go)return;
+ go.disabled=!file;
+ status.textContent=file?'Photo selected. Press Analyse receipt when ready.':'No photo selected.';
+}
+async function finReceiptCompress(file){
+ if(!file||file.size>20*1024*1024||!/^image\/(jpeg|png|webp|heic|heif|avif|bmp)$/i.test(file.type))throw Error('Choose a supported image under 20 MB (JPG, PNG or WebP recommended).');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Could not read that photo. Try a JPG or PNG image.'));img.src=url});
+  const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||w*h>80000000)throw Error('Photo dimensions are too large.');
+  const canvas=document.createElement('canvas'),ratio=Math.min(1,2000/Math.max(w,h));
+  canvas.width=Math.max(1,Math.round(w*ratio));canvas.height=Math.max(1,Math.round(h*ratio));
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image processing unavailable.');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  let data=canvas.toDataURL('image/jpeg',.88);
+  if(data.length>1450000)data=canvas.toDataURL('image/jpeg',.72);
+  if(data.length>1450000)data=canvas.toDataURL('image/jpeg',.55);
+  if(data.length>1450000||!data.startsWith('data:image/jpeg;base64,'))throw Error('Photo is too large after compression. Try cropping the receipt.');
+  canvas.width=1;canvas.height=1;return data;
+ }finally{URL.revokeObjectURL(url)}
+}
+function finReceiptActive(epoch){return finReceiptEpoch===epoch&&!$('modalback').hidden&&$('receiptCapture')?.dataset.epoch===String(epoch)}
+async function finReceiptAnalyse(){
+ const root=$('receiptCapture'),file=$('receiptCamera')?.files?.[0]||$('receiptUpload')?.files?.[0];
+ if(!root||!file||finReceiptBusy)return;
+ const epoch=Number(root.dataset.epoch),status=$('receiptStatus'),go=$('receiptAnalyse');
+ if(!navigator.onLine){status.textContent='Connect to the internet for AI analysis, or enter the receipt manually.';return}
+ finReceiptBusy=true;go.disabled=true;$('receiptCamera').disabled=true;$('receiptUpload').disabled=true;status.textContent='Preparing photo…';
+ try{
+  const image=await finReceiptCompress(file);if(!finReceiptActive(epoch))return;
+  await dbEnsure();if(!finReceiptActive(epoch))return;
+  status.textContent='Reading receipt…';
+  const res=await fetch(PROJECT+'/functions/v1/peshplan-receipt',{method:'POST',headers:dbHeaders(),body:JSON.stringify({image}),signal:AbortSignal.timeout(60000)});
+  const j=await res.json();if(!finReceiptActive(epoch))return;
+  if(!res.ok)throw Error(typeof j.error==='string'?j.error:'Receipt analysis failed.');
+  if(!j||typeof j.merchant!=='string'||!Array.isArray(j.items))throw Error('Unexpected receipt response.');
+  finReceiptReview(j);
+ }catch(e){if(finReceiptActive(epoch)){status.textContent=String(e?.message||'Receipt analysis failed.').slice(0,250);go.disabled=false;$('receiptCamera').disabled=false;$('receiptUpload').disabled=false}}
+ finally{if(finReceiptEpoch===epoch)finReceiptBusy=false}
+}
+function finReceiptDate(v){if(!lifeDate(v))return false;const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v}
+function finReceiptReview(r){
+ const cats=finCategoryOptions(),category=cats.some(x=>x[0]===r.category)?r.category:'Other',gbp=r.currency==='GBP',amount=gbp&&Number.isSafeInteger(r.totalPence)&&r.totalPence>0?r.totalPence/100:'';
+ const itemText=r.items.slice(0,30).map(i=>String(i.name||'').slice(0,150)+(Number.isSafeInteger(i.amountPence)?' — '+(gbp?money(i.amountPence):(r.currency||'Currency unknown')+' '+(i.amountPence/100).toFixed(2)):'')).join('\n');
+ const warning=[r.warning,!gbp?'Currency not confirmed as GBP. Enter the actual GBP amount charged, if appropriate.':null,!finReceiptDate(r.date)?'Purchase date was not clear. Enter it manually.':null,amount===''?'Total requires manual confirmation.':null].filter(Boolean).join(' ');
+ modalFrame('Review receipt','<form onsubmit="event.preventDefault();finReceiptSave()"><p class="small">Check the details against your receipt. This saves one expense, not separate expenses for every item. No image will be stored.</p>'+(warning?'<p class="small" role="status"><b>Check:</b> '+esc(warning)+'</p>':'')+lfInput('rcMerchant','Merchant / description',String(r.merchant||'').slice(0,150),'text','required maxlength="150"')+lfInput('rcDate','Purchase date',finReceiptDate(r.date)?r.date:'','date','required max="'+esc(dbDate())+'"')+lfInput('rcAmount','Total paid (£)',amount,'number','required min=".01" max="1000000" step=".01"')+lfSelect('rcAccount','Paid from',finAccountOptions(),'')+lfSelect('rcCategory','Category',cats,category)+lfText('rcItems','Receipt items (editable; recorded in notes)',itemText.slice(0,6000))+ '<p class="small">Choose the payment account if known. Check for an existing transaction before saving; historical payments before an account’s opening date will not change its balance.</p><button id="rcSave" type="submit" class="primary">Save expense</button><button type="button" class="secondary" onclick="finReceiptOpen()">Scan another photo instead</button></form>');
+}
+function finReceiptDuplicates(t,transactions=life.transactions){
+ return transactions.filter(x=>x.kind==='expense'&&x.date===t.date&&x.amount===t.amount&&(x.account===t.account||x.account==null||t.account==null));
+}
+function finReceiptSave(){
+ const description=lfVal('rcMerchant'),date=lfVal('rcDate'),amount=pence(lfNum('rcAmount')),account=Number(lfVal('rcAccount'))||null,category=lfVal('rcCategory'),items=lfVal('rcItems').slice(0,6000);
+ if(!description||!finReceiptDate(date)||date>dbDate()||!Number.isSafeInteger(amount)||amount<=0||amount>100000000||account&&!lifeFind('accounts',account)||!finCategoryOptions().some(x=>x[0]===category)){toast('Check merchant, date, total and account.');return}
+ const t={description,date,amount,account,category,kind:'expense',to:null,recurringId:null,dueDate:null,notes:'Receipt scan (reviewed)'+(items?'\n'+items:'')};
+ const duplicates=finReceiptDuplicates(t);
+ if(duplicates.some(x=>x.description.trim().toLowerCase()===description.trim().toLowerCase())){toast('A matching transaction is already recorded. Edit it from Transactions instead.');return}
+ if(duplicates.length&&!confirm('There is an existing expense of the same amount and date: '+duplicates.map(x=>x.description).slice(0,3).join(', ')+'. Save only if this is a separate purchase.'))return;
+ const a=lifeFind('accounts',account);
+ if(a&&date===a.start&&!confirm('This expense is on the account’s opening balance date. Save only if the opening balance is before this purchase, otherwise leave the account unassigned to avoid subtracting it twice. Continue?'))return;
+ $('rcSave').disabled=true;lifeSave('transactions',{id:lifeId(),...t});
 }
