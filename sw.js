@@ -1,4 +1,4 @@
-const cache='peshplan-v21-life-r17';
+const cache='peshplan-v21-life-r18';
 const shell=['./','./index.html','./life-finance.js','./life-nutrition.js?v=16','./life-assistant.js?v=16','./manifest.json','./cat-icon-192.webp','./cat-icon-512.webp'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==cache&&k.startsWith('peshplan-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
