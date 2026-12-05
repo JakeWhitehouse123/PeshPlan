@@ -26,17 +26,64 @@ function recipeSave(){let t=mealById(recipeEdit),old=recipeFor(recipeEdit),name=
 function recipesPage(){return foodBrowsePage('recipe')}
 function logRecipe(id){openMeal(null,id)}
 function planFromRecipe(id){mealPlanEditor(null,id)}
-function plannedDone(p){return Object.values(days).some(d=>(d.items||[]).some(r=>r.done&&r.mealPlanId===p.id))}
-function mealPlanEditor(id=null,mealId=null,date=selected,slot=null){let p=lifeFind('mealPlans',id)||{},foods=mealLibrary.filter(t=>!t.drink);if(!foods.length){toast('Save a recipe first.');return}if(id&&plannedDone(p)){toast('This meal has been logged. Edit the actual food record instead.');return}let chosen=p.mealId||mealId||foods[0].id,r=recipeFor(chosen);lfForm(id?'Edit planned meal':'Plan a meal',lfSelect('mpMeal','Recipe',foods.map(t=>[t.id,t.name]),chosen)+lfInput('mpDate','Date',p.date||date,'date','required')+lfSelect('mpSlot','Meal',[['Breakfast','Breakfast'],['Lunch','Lunch'],['Dinner','Dinner'],['Snack','Snack']],p.slot||slot||(r?.slot==='Any'?'Dinner':r?.slot)||'Dinner')+lfInput('mpTime','Time (optional)',p.time||'','time')+lfInput('mpPortion','Portions to eat',p.portion??1,'number','min=".05" max="30" step="any" required')+lfText('mpNotes','Notes / leftovers',p.notes),'mealPlanSave('+(id??'null')+')',id?'lifeRemove(\'mealPlans\','+id+')':'')}
-function mealPlanSave(id){let t=mealById(lfVal('mpMeal')),date=lfVal('mpDate'),portion=lfNum('mpPortion');if(!t||!lifeDate(date)||!(portion>0))return;lifeSave('mealPlans',{id:id??lifeId(),mealId:t.id,date,slot:lfVal('mpSlot'),time:lfVal('mpTime'),portion,notes:lfVal('mpNotes')})}
-function mealPlanLog(id){let p=lifeFind('mealPlans',id),t=p&&mealEffective(mealById(p.mealId));if(!p||!t||plannedDone(p))return;if(p.date>dbDate()){toast('This meal is planned for a future date.');return}if(!confirm('Log '+t.name+' ('+p.portion+' portions) as eaten on '+p.date+'?'))return;let r=makeMeal(t,p.portion,localLogTime(),p.slot,newId());r.mealPlanId=p.id;r.costPerServing=t.costPerServing??null;r.completedAt=new Date().toISOString();dailyFor(p.date).items.push(r);render();toast('Meal logged')}
-function plannedMealCost(p){let t=mealById(p.mealId),v=mealCost(t);return v==null?null:Math.round(v*p.portion)}
-function mealPlanCard(p,compact=false){let t=mealById(p.mealId),done=plannedDone(p);return '<div class="life-planmeal"><div><b>'+esc(t?.name||'Unavailable recipe')+'</b><p class="small">'+qty(p.portion)+' portion(s) · '+money(plannedMealCost(p))+(done?' · Eaten':' · Planned')+(p.time?' · '+esc(p.time):'')+'</p>'+(p.notes?'<p class="small">'+esc(p.notes)+'</p>':'')+'</div>'+(done?'': '<div class="inline">'+button('Edit','mealPlanEditor('+p.id+')','','textbtn')+button('Eaten','mealPlanLog('+p.id+')','check','secondary')+'</div>')+'</div>'}
-function plannedSummary(start,end){let plans=life.mealPlans.filter(p=>p.date>=start&&p.date<=end),known=plans.filter(p=>plannedMealCost(p)!=null);return {plans,cost:lifeSum(known,plannedMealCost),known:known.length}}
+const sharedMealSlots=['Breakfast','Lunch','Dinner','Snack'];
+const sharedMealNorm=v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ');
+function sharedMealTitle(p){return mealById(p.mealId)?.name||p.name||'Unnamed meal'}
+function sharedMealLog(p){return Object.entries(days).flatMap(([date,d])=>(d.items||[]).filter(r=>r.kind==='Meal'&&r.done&&!isDrink(r)&&r.mealPlanId===p.id).map(r=>({date,r})))[0]||null}
+function plannedDone(p){return !!p&&(!!p.actualOnly||!!sharedMealLog(p))}
+function sharedLegacyMeals(){
+ const out=[],byRequest=new Map(chat.filter(m=>m.who==='assistant'&&Array.isArray(m.aiActions)&&m.aiRequestId!=null&&m.aiActionStatus==='applied').map(m=>[String(m.aiRequestId),m.aiActions]));
+ for(const [date,d] of Object.entries(days))for(const g of d.goals||[]){
+   if(g.link||g.routineItem||g.source!=='assistant'||!g.aiActionKey)continue;
+   const key=String(g.aiActionKey),sep=key.lastIndexOf(':'),request=byRequest.get(key.slice(0,sep)),a=request?.[Number(key.slice(sep+1))];
+   if(!a||a.type!=='plan'||a.date!==date||sharedMealNorm(a.name)!==sharedMealNorm(g.name)||!sharedMealSlots.includes(a.slot))continue;
+   // Only positively identified legacy meal actions; no guessing from arbitrary goal text.
+   const match=mealLibrary.filter(t=>!t.drink&&sharedMealNorm(t.name)===sharedMealNorm(g.name));
+   out.push({id:dbGoalId(date,'legacy-meal:'+g.id),mealId:match.length===1?match[0].id:null,name:g.name,date,slot:a.slot,time:g.time||'',portion:Number.isFinite(a.portion)&&a.portion>0?a.portion:1,notes:'',legacyGoalId:g.id,legacyDate:date,legacy:true});
+ }
+ return out;
+}
+function sharedMealPlans(start='',end='9999-12-31'){
+ const saved=life.mealPlans||[],legacy=sharedLegacyMeals().filter(p=>!saved.some(x=>x.legacyGoalId===p.legacyGoalId||x.id===p.id||x.date===p.date&&x.slot===p.slot&&sharedMealNorm(sharedMealTitle(x))===sharedMealNorm(sharedMealTitle(p))));
+ return [...saved,...legacy].filter(p=>p.date>=start&&p.date<=end)
+}
+function sharedPlanById(id){return sharedMealPlans().find(p=>p.id===id)}
+function sharedLegacyGoalPlan(date,id){const old=sharedLegacyMeals().find(p=>p.legacyDate===date&&p.legacyGoalId===id);if(!old)return null;return sharedMealPlans().find(p=>p.legacyGoalId===id||p.id===old.id||p.date===date&&p.slot===old.slot&&sharedMealNorm(sharedMealTitle(p))===sharedMealNorm(old.name))||old}
+function sharedActualMeals(start,end,plans){
+ const used=new Set(plans.map(p=>p.id));return Object.entries(days).filter(([date])=>date>=start&&date<=end).flatMap(([date,d])=>(d.items||[]).filter(r=>r.kind==='Meal'&&r.done&&!isDrink(r)&&!used.has(r.mealPlanId)).map(r=>({id:r.id,actualOnly:true,actualRecordId:r.id,mealId:r.templateId??null,name:r.name,date,slot:sharedMealSlots.includes(r.slot)?r.slot:'Snack',time:r.time||'',portion:r.portion||1,notes:'',snapshot:r})))
+}
+function mealPlanEditor(id=null,mealId=null,date=selected,slot=null){
+ const p=id==null?{}:sharedPlanById(id);if(!p)return toast('Meal plan not found');if(id!=null&&plannedDone(p))return toast('This meal has been logged. Edit the actual food record instead.');
+ const foods=mealLibrary.filter(t=>!t.drink),chosen=p.mealId||mealId||'',r=recipeFor(chosen);
+ lfForm(id!=null?'Edit planned meal':'Plan a meal',lfSelect('mpMeal','Recipe (optional)',[['','Named meal / no recipe yet'],...foods.map(t=>[t.id,t.name])],chosen,'onchange="mealPlanNameField()"')+'<div id="mpNameWrap" '+(chosen?'hidden':'')+'>'+lfInput('mpName','Meal name',p.name||'','text','maxlength="180"')+'</div>'+lfInput('mpDate','Date',p.date||date,'date','required')+lfSelect('mpSlot','Meal',sharedMealSlots.map(x=>[x,x]),p.slot||slot||(r?.slot==='Any'?'Dinner':r?.slot)||'Dinner')+lfInput('mpTime','Time (optional)',p.time||'','time')+lfInput('mpPortion','Portions to eat',p.portion??1,'number','min=".05" max="30" step="any" required')+lfText('mpNotes','Notes / leftovers',p.notes)+'<p class="small">This meal appears in both your timeline and meal planner. Linking a recipe enables ingredient calculations.</p>','mealPlanSave('+(id??'null')+')',id!=null&&!p.legacy&&!p.legacyGoalId?'lifeRemove(\'mealPlans\','+id+')':'');
+}
+function mealPlanNameField(){if($('mpNameWrap'))$('mpNameWrap').hidden=!!lfVal('mpMeal')}
+function mealPlanSave(id){
+ const old=id==null?null:sharedPlanById(id),t=mealById(lfVal('mpMeal')),name=t?.name||lfVal('mpName'),date=lfVal('mpDate'),portion=lfNum('mpPortion'),slot=lfVal('mpSlot'),time=lfVal('mpTime');if(!name||!lifeDate(date)||!Number.isFinite(portion)||portion<=0||portion>30||!sharedMealSlots.includes(slot))return toast('Enter a meal name and valid portion');
+ if(old&&plannedDone(old))return toast('Edit the actual meal instead.');
+ if(sharedMealPlans(date,date).some(p=>p.id!==id&&p.slot===slot&&sharedMealNorm(sharedMealTitle(p))===sharedMealNorm(name)&&(p.time||'')===time))return toast('That meal is already planned for this date and time.');
+ const p={...(old||{}),id:id??lifeId(),mealId:t?.id??null,name,date,slot,time,portion,notes:lfVal('mpNotes')};delete p.legacy;lifeSave('mealPlans',p)
+}
+function sharedMealMarkGoal(p,r){
+ if(p.legacyGoalId==null)return;const g=days[p.legacyDate||p.date]?.goals?.find(x=>x.id===p.legacyGoalId);if(!g)return;
+ g.manualDone=true;g.done=true;g.completedAt=r.completedAt;
+}
+function mealPlanLog(id){
+ const p=sharedPlanById(id);if(!p||plannedDone(p))return;if(p.date>dbDate())return toast('This meal is planned for a future date.');
+ const t=mealEffective(mealById(p.mealId))||{id:null,name:sharedMealTitle(p),serving:'1 portion',ingredients:'',n:{}};if(!confirm('Log '+t.name+' ('+p.portion+' portions) as eaten on '+p.date+'?'+(!p.mealId?' Nutrition is unknown until you enter it.':'')))return;
+ const r=makeMeal(t,p.portion,localLogTime(),p.slot,newId());r.mealPlanId=p.id;r.costPerServing=t.costPerServing??null;r.completedAt=new Date().toISOString();dailyFor(p.date).items.push(r);sharedMealMarkGoal(p,r);render();toast('Meal logged in both views')
+}
+function sharedOpenActual(date,id){selected=date;openMeal(id)}
+function plannedMealCost(p){if(p.actualOnly)return p.snapshot?.costPerServing==null?null:Math.round(p.snapshot.costPerServing*p.portion);const v=mealCost(mealById(p.mealId));return v==null?null:Math.round(v*p.portion)}
+function mealPlanCard(p,compact=false){
+ const done=plannedDone(p),actual=p.actualOnly?{date:p.date,r:p.snapshot}:sharedMealLog(p),name=p.actualOnly?p.name:sharedMealTitle(p);return '<div class="life-planmeal"><div><b>'+esc(name)+'</b><p class="small">'+qty(p.portion)+' portion(s) · '+money(plannedMealCost(p))+(done?' · Eaten':' · Planned')+(p.actualOnly?' · Unplanned log':'')+(p.time?' · '+esc(p.time):'')+(!p.actualOnly&&!p.mealId?' · No recipe linked':'')+'</p>'+(p.notes?'<p class="small">'+esc(p.notes)+'</p>':'')+'</div>'+(done?(actual?button('View log',"sharedOpenActual('"+actual.date+"',"+actual.r.id+")",'','textbtn'):''):'<div class="inline">'+button('Edit','mealPlanEditor('+p.id+')','','textbtn')+button('Eaten','mealPlanLog('+p.id+')','check','secondary')+'</div>')+'</div>'
+}
+function plannedSummary(start,end){let plans=sharedMealPlans(start,end),known=plans.filter(p=>plannedMealCost(p)!=null);return {plans,cost:lifeSum(known,plannedMealCost),known:known.length}}
+
 function plannerPage(){
- const ks=lifeWeek(),p=plannedSummary(ks[0],ks[6]),records=p.plans.map(x=>{let m=mealEffective(mealById(x.mealId));return {nutrients:m?.n||{},portion:x.portion}}),total=mealTotals(records),slots=['Breakfast','Lunch','Dinner','Snack'];
+ const ks=lifeWeek(),p=plannedSummary(ks[0],ks[6]),displayPlans=[...p.plans,...sharedActualMeals(ks[0],ks[6],p.plans)],records=p.plans.map(x=>{let m=mealEffective(mealById(x.mealId));return {nutrients:m?.n||{},portion:x.portion}}),total=mealTotals(records),slots=['Breakfast','Lunch','Dinner','Snack'];
  return '<div class="stats life-stats">'+lifeStat('Planned meals',String(p.plans.length),'This week')+lifeStat('Estimated meal cost',p.known?money(p.cost):'—',p.known+' / '+p.plans.length+' meals costed')+lifeStat('Energy / day',total.sums.kcal==null?'—':qty(total.sums.kcal/7)+' kcal','Known planned values ÷ 7')+lifeStat('Protein / day',total.sums.protein==null?'—':qty(total.sums.protein/7)+' g','Known planned values ÷ 7')+'</div>'+
- lifePanel('Weekly meal planner',titleDate(ks[0])+' – '+titleDate(ks[6]),'<div class="life-weekplan">'+ks.map(k=>'<div class="routinecard life-dayplan"><h3>'+esc(fmt(k,{weekday:'long',day:'numeric',month:'short'}))+'</h3>'+slots.map(slot=>'<div class="life-slot"><div class="row"><b>'+slot+'</b>'+button('Add','mealPlanEditor(null,null,\''+k+'\',\''+slot+'\')','plus','textbtn')+'</div>'+p.plans.filter(x=>x.date===k&&x.slot===slot).map(x=>mealPlanCard(x,true)).join('')+'</div>').join('')+'</div>').join('')+'</div>',button('Plan meal','mealPlanEditor()'))+
+ lifePanel('Weekly meal planner',titleDate(ks[0])+' – '+titleDate(ks[6]),'<div class="life-weekplan">'+ks.map(k=>'<div class="routinecard life-dayplan"><h3>'+esc(fmt(k,{weekday:'long',day:'numeric',month:'short'}))+'</h3>'+slots.map(slot=>'<div class="life-slot"><div class="row"><b>'+slot+'</b>'+button('Add','mealPlanEditor(null,null,\''+k+'\',\''+slot+'\')','plus','textbtn')+'</div>'+displayPlans.filter(x=>x.date===k&&x.slot===slot).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')).map(x=>mealPlanCard(x,true)).join('')+'</div>').join('')+'</div>').join('')+'</div>',button('Plan meal','mealPlanEditor()'))+
  lifePanel('Projected nutrition','Known planned nutrient totals averaged across all seven days; incomplete data is not zero.',nutrientDefs.map(([k,n,u,target])=>'<div class="metricline"><span>'+esc(n)+'</span><b>'+(total.sums[k]==null?'—':qty(total.sums[k]/7)+' '+esc(u))+(target?' / '+target+' '+esc(u):'')+'</b><span class="small">'+(total.counts[k]||0)+' / '+p.plans.length+' known</span></div>').join(''));
 }
 function pantryEditor(id=null){let p=lifeFind('pantry',id)||{};if(!life.ingredients.length){toast('Add ingredients first.');return}lfForm(id?'Edit pantry stock':'Add pantry stock',lfSelect('paIngredient','Ingredient',life.ingredients.map(i=>[i.id,i.name+' ('+i.unit+')']),p.ingredient||life.ingredients[0].id)+lfInput('paQty','Available quantity (ingredient unit)',p.qty??0,'number','min="0" step="any" required')+lfInput('paLocation','Location',p.location||'Cupboard')+lfInput('paExpiry','Use by (optional)',p.expiry,'date'),'pantrySave('+(id??'null')+')',id?'lifeRemove(\'pantry\','+id+')':'')}
@@ -46,7 +93,7 @@ function pantryPage(){return lifePanel('Cupboard & freezer','Enter usable quanti
    minimum purchases, not added twice to matching recipe requirements. */
 function shoppingCalc(start,end){
  const required=new Map(),unlinked=[];
- for(const p of life.mealPlans.filter(p=>p.date>=start&&p.date<=end&&!plannedDone(p))){let r=recipeFor(p.mealId);if(!r?.lines?.length){unlinked.push(mealById(p.mealId)?.name||'Unknown recipe');continue}for(const l of r.lines)required.set(l.ingredient,(required.get(l.ingredient)||0)+l.qty*p.portion/r.servings)}
+ for(const p of sharedMealPlans(start,end).filter(p=>!plannedDone(p))){let r=recipeFor(p.mealId);if(!r?.lines?.length){unlinked.push(sharedMealTitle(p));continue}for(const l of r.lines)required.set(l.ingredient,(required.get(l.ingredient)||0)+l.qty*p.portion/r.servings)}
  const manual=life.shoppingChecks.filter(x=>x.week===start&&Number.isFinite(x.manualQty)&&x.manualQty>0);
  for(const m of manual)if(m.ingredient!=null&&!required.has(m.ingredient))required.set(m.ingredient,0);
  const items=[...required].map(([id,amount])=>{let i=lifeFind('ingredients',id);if(!i)return null;let stock=lifeSum(life.pantry.filter(p=>p.ingredient===id&&(!p.expiry||p.expiry>=end)),p=>p.qty),m=manual.find(x=>x.ingredient===id),need=Math.max(0,amount-stock,m?.manualQty||0),packs=need>0?Math.ceil(need/i.pack):0;return {i,amount,stock,need,packs,cost:packs===0?0:i.price==null?null:packs*i.price,manual:m||null}}).filter(Boolean).sort((a,b)=>a.i.category.localeCompare(b.i.category)||a.i.name.localeCompare(b.i.name));
@@ -61,7 +108,7 @@ function shoppingPage(){let ks=lifeWeek(),s=shoppingCalc(ks[0],ks[6]),known=s.it
 function finFoodSummary(start,end){let actual=Object.entries(days).filter(([d])=>d>=start&&d<=end).flatMap(([,d])=>d.items.filter(r=>r.kind==='Meal'&&r.done&&!r.drink)),costed=actual.filter(r=>r.costPerServing!=null),p=plannedSummary(start,end),grocery=lifeSum(life.transactions.filter(t=>t.kind==='expense'&&t.category==='Groceries'&&t.date>=start&&t.date<=end),t=>t.amount);return '<div class="metricline"><span>Actual grocery spending</span><b>'+money(grocery)+'</b></div><div class="metricline"><span>Planned meal consumption cost</span><b>'+(p.known?money(p.cost):'—')+'</b></div><div class="metricline"><span>Logged meal consumption cost</span><b>'+(costed.length?money(lifeSum(costed,r=>Math.round(r.costPerServing*(r.portion||1)))):'—')+'</b></div><p class="small">'+costed.length+' / '+actual.length+' eaten meals have a saved cost. Grocery spending and consumed food estimates are never added together.</p>'}
 const lifeOldMeal=currentMeal;currentMeal=function(){return mealEffective(lifeOldMeal())};
 const lifeOldMake=makeMeal;makeMeal=function(t,...args){let r=lifeOldMake(t,...args);if(t.costPerServing!=null)r.costPerServing=t.costPerServing;return r};
-const lifeOldStore=storeRecord;storeRecord=function(r){let old=days[activeFormDate]?.items.find(x=>x.id===r.id);if(r.kind==='Meal'&&old?.kind==='Meal'){if($('mealSelect')?.value==='snapshot'&&old.costPerServing!=null)r.costPerServing=old.costPerServing;if(old.mealPlanId!=null)r.mealPlanId=old.mealPlanId}lifeOldStore(r)};
+const lifeOldStore=storeRecord;storeRecord=function(r){let old=days[activeFormDate]?.items.find(x=>x.id===r.id);if(r.kind==='Meal'&&old?.kind==='Meal'){if($('mealSelect')?.value==='snapshot'&&old.costPerServing!=null)r.costPerServing=old.costPerServing;if(old.mealPlanId!=null)r.mealPlanId=old.mealPlanId}if(r.kind==='Meal'&&r.done&&!isDrink(r)&&!old&&r.mealPlanId==null){const date=$('logDate')?.value||activeFormDate,matches=sharedMealPlans(date,date).filter(p=>!plannedDone(p)&&p.slot===r.slot&&sharedMealNorm(sharedMealTitle(p))===sharedMealNorm(r.name)&&p.portion===r.portion);if(matches.length===1){r.mealPlanId=matches[0].id;sharedMealMarkGoal(matches[0],{...r,completedAt:r.completedAt||new Date().toISOString()})}}lifeOldStore(r)};
 const lifeOldDetails=recordDetails;recordDetails=function(r){return lifeOldDetails(r)+(r.kind==='Meal'&&r.costPerServing!=null?' · '+money(Math.round(r.costPerServing*(r.portion||1))):'')};
 const lifeOldNutrition=nutritionPage;nutritionPage=function(){
  const tabs=[['day','Daily food log'],['library','Recipes'],['ingredients','Ingredients'],['planner','Meal planner'],['shopping','Shopping list'],['pantry','Pantry'],['drinks','Drinks'],['trends','Nutrition trends']];
