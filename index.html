@@ -998,7 +998,7 @@ timeline=function(filter){
 };
 homeB=function(){
  return heading(selected===dbDate()?'Today, '+fmt(selected,{day:'numeric',month:'long'}):titleDate(selected),'Make a little time for what matters.',dateActions())+week()+
- '<div class="columns todaytop"><div class="stack">'+timeline()+outputPanel()+'</div><div class="stack">'+energyPanel()+nutrientPanel(mealTotals(mealRecords()),true)+notePanel()+'</div></div>';
+ '<div class="columns todaytop"><div class="stack">'+timeline()+'</div><div class="stack">'+energyPanel()+nutrientPanel(mealTotals(mealRecords()),true)+notePanel()+outputPanel()+'</div></div>';
 };
 homeC=homeB;homeD=homeB;
 
