@@ -93,6 +93,27 @@ test('assistant shares no app context when disabled and rejects a protocol misma
   }
 });
 
+test('assistant refuses to apply a proposal whose affected record changed after review', async ({ page }) => {
+  const fixture = await openFixture();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => go('assistant'));
+    await page.locator('#question').filter({ visible: true }).fill('Propose a synthetic suggestion');
+    await page.evaluate(() => askCat(-1, true));
+    await expect(page.getByRole('heading', { name: 'Review proposed changes' })).toBeVisible();
+    await page.evaluate(() => {
+      const affectedId = chat.at(-1).aiReview[0].id;
+      suggestions.push({ id: affectedId, text: 'Saved after the preview', status: 'New', date: dbDate() });
+      render();
+    });
+    await page.locator('#ai-review-approve').click();
+    await expect.poll(() => page.evaluate(() => chat.at(-1).aiActionStatus)).toBe('stale');
+    await expect.poll(() => page.evaluate(() => suggestions.map(record => record.text))).toEqual(['Saved after the preview']);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('two clients preserve independent edits after an offline conflict', async ({ browser, page, context }) => {
   const fixture = await openFixture();
   const other = await browser.newContext();
