@@ -155,6 +155,51 @@ test('two clients preserve independent edits after an offline conflict', async (
   }
 });
 
+test('review a statement, combine a transfer and attach a receipt without counting it twice', async ({ page }) => {
+  const fixture = await openFixture();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => {
+      life.accounts.push({id: 1, name: 'Current', type: 'current', opening: 50000, start: '2020-01-01'},
+        {id: 2, name: 'Savings', type: 'savings', opening: 0, start: '2020-01-01'});
+      life.transactions.push({id: 10, date: '2026-01-03', description: 'Example shop', amount: 425, kind: 'expense', account: 1, category: 'Groceries', notes: ''},
+        {id: 11, date: '2026-01-04', description: 'From current', amount: 2500, kind: 'income', account: 2, category: 'Other income', notes: ''});
+      go('finance');
+      financeTab = 'transactions';
+      render();
+    });
+    await page.getByRole('button', { name: 'Import CSV' }).click();
+    await page.locator('#fcAccount').selectOption('1');
+    await page.locator('#fcFile').setInputFiles({name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(
+      'When;Payee;Out;In\n03/01/2026;EXAMPLE SHOP;4.25;\n04/01/2026;Savings deposit;25.00;\n05/01/2026;Bakery;3.00;\n05/01/2026;Bakery;3.00;\n31/02/2026;Invalid;9.00;\n')});
+    await page.getByRole('button', { name: 'Read columns' }).click();
+    for (const [id, value] of [['fcDate', '0'], ['fcDescription', '1'], ['fcDebit', '2'], ['fcCredit', '3']]) {
+      await page.locator('#' + id).selectOption(value);
+    }
+    await page.getByRole('button', { name: 'Review transactions', exact: true }).click();
+    await expect(page.getByText(/1 invalid rows excluded/)).toBeVisible();
+    await expect(page.locator('#frChoice0')).toHaveValue('skip');
+    await expect(page.locator('#frChoice3')).toHaveValue('skip');
+    await page.locator('#frChoice0').selectOption('0');
+    await page.locator('#frChoice1').selectOption('0');
+    await expect.poll(() => page.evaluate(() => life.transactions.length)).toBe(2);
+    await page.getByRole('button', { name: 'Save reviewed transactions' }).click();
+    await expect.poll(() => page.evaluate(() => life.transactions.length)).toBe(3);
+    expect(await page.evaluate(() => life.transactions.find(t => t.id === 11))).toMatchObject({kind:'transfer', account:1, to:2, amount:2500});
+    await expect.poll(() => page.evaluate(() => dbStatus)).toBe('Synced');
+
+    await page.evaluate(() => finReceiptReview({merchant:'Example shop',date:'2026-01-03',currency:'GBP',totalPence:425,category:'Groceries',items:[{name:'Bread',amountPence:425}]}));
+    await page.locator('#rcAccount').selectOption('1');
+    await page.getByRole('button', { name: 'Review transaction', exact: true }).click();
+    await page.locator('#frChoice0').selectOption('0');
+    await page.getByRole('button', { name: 'Save reviewed transactions' }).click();
+    await expect.poll(() => page.evaluate(() => life.transactions.find(t => t.id === 10).notes)).toContain('Bread');
+    expect(await page.evaluate(() => life.transactions.length)).toBe(3);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('service worker replaces its old cache and can launch offline after update', async ({ page, context }) => {
   let release = 'old';
   const fixture = await openFixture({
