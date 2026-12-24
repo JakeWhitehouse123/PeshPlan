@@ -1,0 +1,180 @@
+const { test, expect } = require('@playwright/test');
+const { makeFixtureServer } = require('../../tools/dev-server.cjs');
+
+async function openFixture(options) {
+  const server = makeFixtureServer(options);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: 'http://127.0.0.1:' + server.address().port,
+    close: () => new Promise(resolve => server.close(resolve))
+  };
+}
+
+async function signIn(page, url) {
+  await page.goto(url);
+  const form = page.locator('#dbSignIn');
+  await expect(form).toBeVisible();
+  await form.locator('[name=email]').fill('demo@example.test');
+  await form.locator('[name=password]').fill('local-demo');
+  await form.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('#app')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => dbStatus)).toBe('Synced');
+}
+
+test('sign-in, navigation and offline reload', async ({ page, context }) => {
+  const fixture = await openFixture();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await signIn(page, fixture.url);
+    await page.getByRole('button', { name: 'Finance', exact: true }).filter({ visible: true }).first().click();
+    await expect.poll(() => page.evaluate(() => window.location.origin === PROJECT)).toBe(true);
+    await expect.poll(() => page.evaluate(() => page)).toBe('finance');
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#app')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+    await fixture.close();
+  }
+});
+
+test('assistant preview, dismiss, approve and replay use synthetic records', async ({ page }) => {
+  const fixture = await openFixture();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => go('assistant'));
+    const question = page.locator('#question').filter({ visible: true });
+    const requestProposal = async () => {
+      await question.fill('Propose a synthetic suggestion');
+      await page.evaluate(() => askCat(-1, true));
+      await expect(page.getByRole('heading', { name: 'Review proposed changes' })).toBeVisible();
+    };
+    await requestProposal();
+    await expect.poll(() => page.evaluate(() => suggestions.length)).toBe(0);
+    await page.getByRole('button', { name: 'Dismiss proposal' }).click();
+    await expect.poll(() => page.evaluate(() => chat.at(-1).aiActionStatus)).toBe('dismissed');
+    await expect.poll(() => page.evaluate(() => suggestions.length)).toBe(0);
+    await requestProposal();
+    const id = await page.evaluate(() => chat.at(-1).id);
+    await page.locator('#ai-review-approve').click();
+    await expect.poll(() => page.evaluate(() => suggestions.map(s => s.text))).toEqual(['Synthetic assistant suggestion']);
+    await expect.poll(() => page.evaluate(() => dbStatus)).toBe('Synced');
+    await page.evaluate(id => ai4Approve(id), id);
+    await expect.poll(() => page.evaluate(() => suggestions.length)).toBe(1);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('assistant shares no app context when disabled and rejects a protocol mismatch', async ({ page }) => {
+  const fixture = await openFixture({ assistantProtocol: 6 });
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => { go('assistant'); setAiContext(false); });
+    const question = page.locator('#question').filter({ visible: true });
+    await question.fill('Synthetic context test');
+    const outgoing = page.waitForRequest(request => request.url().endsWith('/functions/v1/peshplan-assistant'));
+    await page.evaluate(() => askCat(-1, true));
+    const body = (await outgoing).postDataJSON();
+    expect(body.context).toBeNull();
+    expect(body.requested).toBe(false);
+    await page.evaluate(() => setAiContext(true));
+    await question.fill('Propose a synthetic suggestion');
+    await page.evaluate(() => askCat(-1, true));
+    await expect.poll(() => page.evaluate(() => chat.at(-1).text)).toContain('Client/backend version mismatch');
+    await expect(page.getByRole('heading', { name: 'Review proposed changes' })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => suggestions.length)).toBe(0);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('assistant refuses to apply a proposal whose affected record changed after review', async ({ page }) => {
+  const fixture = await openFixture();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => go('assistant'));
+    await page.locator('#question').filter({ visible: true }).fill('Propose a synthetic suggestion');
+    await page.evaluate(() => askCat(-1, true));
+    await expect(page.getByRole('heading', { name: 'Review proposed changes' })).toBeVisible();
+    await page.evaluate(() => {
+      const affectedId = chat.at(-1).aiReview[0].id;
+      suggestions.push({ id: affectedId, text: 'Saved after the preview', status: 'New', date: dbDate() });
+      render();
+    });
+    await page.locator('#ai-review-approve').click();
+    await expect.poll(() => page.evaluate(() => chat.at(-1).aiActionStatus)).toBe('stale');
+    await expect.poll(() => page.evaluate(() => suggestions.map(record => record.text))).toEqual(['Saved after the preview']);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('two clients preserve independent edits after an offline conflict', async ({ browser, page, context }) => {
+  const fixture = await openFixture();
+  const other = await browser.newContext();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(async () => {
+      suggestions.push({ id: 1, text: 'Initial', status: 'New', date: dbDate() });
+      render();
+      await dbSync();
+    });
+    const second = await other.newPage();
+    await signIn(second, fixture.url);
+    await context.setOffline(true);
+    await page.evaluate(() => {
+      suggestions[0].text = 'Offline edit';
+      suggestions.push({ id: 2, text: 'Offline addition', status: 'New', date: dbDate() });
+      render();
+    });
+    await second.evaluate(async () => {
+      suggestions[0].text = 'Online edit';
+      suggestions.push({ id: 3, text: 'Online addition', status: 'New', date: dbDate() });
+      render();
+      await dbSync();
+    });
+    await context.setOffline(false);
+    await expect.poll(() => page.evaluate(() => dbStatus)).toContain('Sync conflict');
+    await page.evaluate(() => go('settings'));
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Use cloud', exact: true }).click();
+    const expected = ['Offline addition', 'Online addition', 'Online edit'];
+    await expect.poll(() => page.evaluate(() => dbStatus)).toBe('Synced');
+    await expect.poll(() => page.evaluate(() => suggestions.map(s => s.text).sort())).toEqual(expected);
+    await second.evaluate(() => dbSync());
+    await expect.poll(() => second.evaluate(() => suggestions.map(s => s.text).sort())).toEqual(expected);
+  } finally {
+    await other.close();
+    await context.setOffline(false);
+    await fixture.close();
+  }
+});
+
+test('service worker replaces its old cache and can launch offline after update', async ({ page, context }) => {
+  let release = 'old';
+  const fixture = await openFixture({
+    transformAsset(file, bytes) {
+      if (file !== 'sw.js') return bytes;
+      return bytes.toString().replace(/const cache='[^']+'/, "const cache='peshplan-browser-" + release + "'");
+    }
+  });
+  try {
+    await signIn(page, fixture.url);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await expect.poll(() => page.evaluate(() => caches.keys())).toContain('peshplan-browser-old');
+    release = 'new';
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update().then(() => {}));
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['peshplan-browser-new']);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#app')).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+    await fixture.close();
+  }
+});
