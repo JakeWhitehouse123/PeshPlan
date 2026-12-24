@@ -68,15 +68,67 @@ function sharedMealMarkGoal(p,r){
  if(p.legacyGoalId==null)return;const g=days[p.legacyDate||p.date]?.goals?.find(x=>x.id===p.legacyGoalId);if(!g)return;
  g.manualDone=true;g.done=true;g.completedAt=r.completedAt;
 }
+function missingCalorieDetails(records){
+ const missing=records.filter(r=>!hasLoggedCalories(r.nutrients?.kcal));
+ if(!missing.length)return '';
+ return '<details class="nutrientdetail"><summary>'+missing.length+' '+(missing.length===1?'log is':'logs are')+' missing calories</summary><div class="inline">'+
+  missing.map(r=>button(r.name,mealCmd('openMeal',r.id),'','secondary')).join('')+'</div></details>';
+}
+
+function loggedCalorieInput(n,preview){
+ return lfInput('loggedCalorieInput','Calories per serving (kcal)',hasLoggedCalories(n?.kcal)?n.kcal:'','number','min="0" step="any" oninput="'+preview+'()"');
+}
+
+function loggedCaloriesSnapshot(snapshot){
+ const field=$('loggedCalorieInput');
+ if(!snapshot||!field)return snapshot;
+ const n={...snapshot.n};
+ if(hasLoggedCalories(field.value))n.kcal=Number(field.value);else delete n.kcal;
+ return {...snapshot,n};
+}
+
+function mealPickerOptions(date,chosen){
+ const foods=mealLibrary.filter(t=>!t.drink),byId=new Map(foods.map(t=>[String(t.id),t]));
+ const recent=new Map();
+ for(const key of Object.keys(days).filter(key=>key<=date).sort().reverse()){
+  const logs=mealRecords(key).filter(r=>!isDrink(r)).sort((a,b)=>String(b.completedAt||b.time||'').localeCompare(String(a.completedAt||a.time||'')));
+  for(const log of logs){
+   const id=String(log.templateId),food=byId.get(id);
+   if(food&&!recent.has(id))recent.set(id,food);
+   if(recent.size===6)break;
+  }
+  if(recent.size===6)break;
+ }
+ const options=items=>lifeOptions(items.map(t=>[t.id,t.name]),chosen);
+ const other=foods.filter(t=>!recent.has(String(t.id)));
+ return (recent.size?'<optgroup label="Recently logged">'+options([...recent.values()])+'</optgroup>':'')+
+  (other.length?'<optgroup label="Saved foods and recipes">'+options(other)+'</optgroup>':'');
+}
+
 function mealPlanLog(id){
  const p=sharedPlanById(id);if(!p||plannedDone(p))return;if(p.date>dbDate())return toast('This meal is planned for a future date.');
- const t=mealEffective(mealById(p.mealId))||{id:null,name:sharedMealTitle(p),serving:'1 portion',ingredients:'',n:{}};if(!confirm('Log '+t.name+' ('+p.portion+' portions) as eaten on '+p.date+'?'+(!p.mealId?' Nutrition is unknown until you enter it.':'')))return;
- const r=makeMeal(t,p.portion,localLogTime(),p.slot,newId());r.mealPlanId=p.id;r.costPerServing=t.costPerServing??null;r.completedAt=new Date().toISOString();dailyFor(p.date).items.push(r);sharedMealMarkGoal(p,r);render();toast('Meal logged in both views')
+ modalFrame('Log planned meal','<form onsubmit="event.preventDefault();savePlannedMealLog('+esc(JSON.stringify(id))+')"><p><b>'+esc(sharedMealTitle(p))+'</b></p><p class="small">'+esc(titleDate(p.date))+' · '+esc(p.slot)+' · '+qty(p.portion)+' planned</p>'+mealRecordRecipeLink(p.mealId)+
+  '<label for="actualMealPortion">Servings actually eaten</label><input id="actualMealPortion" type="number" min="0.05" max="30" step="any" required value="'+esc(p.portion)+'" oninput="plannedMealLogPreview('+esc(JSON.stringify(id))+')"><p id="actualMealNutrition" class="small" aria-live="polite"></p><button class="primary">Log meal</button></form>');
+ plannedMealLogPreview(id);
+}
+
+function plannedMealLogPreview(id){
+ const p=sharedPlanById(id),preview=$('actualMealNutrition');if(!p||!preview)return;
+ const portion=Number($('actualMealPortion').value),n=mealEffective(mealById(p.mealId))?.n||{};
+ preview.textContent=portion>0?[hasLoggedCalories(n.kcal)?qty(n.kcal*portion)+' kcal':'Calories not entered',n.protein!=null?qty(n.protein*portion)+' g protein':''].filter(Boolean).join(' · '):'';
+}
+
+function savePlannedMealLog(id){
+ const p=sharedPlanById(id),portion=Number($('actualMealPortion')?.value);
+ if(!p||plannedDone(p)||p.date>dbDate())return toast('This planned meal is no longer available to log.');
+ if(!Number.isFinite(portion)||portion<0.05||portion>30)return toast('Enter a portion between 0.05 and 30.');
+ const t=mealEffective(mealById(p.mealId))||{id:null,name:sharedMealTitle(p),serving:'1 portion',ingredients:'',n:{}};
+ const r=makeMeal(t,portion,localLogTime(),p.slot,newId());r.mealPlanId=p.id;r.costPerServing=t.costPerServing??null;r.completedAt=new Date().toISOString();dailyFor(p.date).items.push(r);sharedMealMarkGoal(p,r);closeModal();render();toast('Meal logged in both views');
 }
 function sharedOpenActual(date,id){selected=date;openMeal(id)}
 function plannedMealCost(p){if(p.actualOnly)return p.snapshot?.costPerServing==null?null:Math.round(p.snapshot.costPerServing*p.portion);const v=mealCost(mealById(p.mealId));return v==null?null:Math.round(v*p.portion)}
 function mealPlanCard(p,compact=false){
- const done=plannedDone(p),actual=p.actualOnly?{date:p.date,r:p.snapshot}:sharedMealLog(p),name=p.actualOnly?p.name:sharedMealTitle(p);return '<div class="life-planmeal"><div><b>'+esc(name)+'</b><p class="small">'+qty(p.portion)+' portion(s) · '+money(plannedMealCost(p))+(done?' · Eaten':' · Planned')+(p.actualOnly?' · Unplanned log':'')+(p.time?' · '+esc(p.time):'')+(!p.actualOnly&&!p.mealId?' · No recipe linked':'')+'</p>'+(p.notes?'<p class="small">'+esc(p.notes)+'</p>':'')+'</div>'+(done?(actual?button('View log',"sharedOpenActual('"+actual.date+"',"+actual.r.id+")",'','textbtn'):''):'<div class="inline">'+button('Edit','mealPlanEditor('+p.id+')','','textbtn')+button('Eaten','mealPlanLog('+p.id+')','check','secondary')+'</div>')+'</div>'
+ const done=plannedDone(p),actual=p.actualOnly?{date:p.date,r:p.snapshot}:sharedMealLog(p),name=p.actualOnly?p.name:sharedMealTitle(p);return '<div class="life-planmeal"><div><b>'+esc(name)+'</b><p class="small">'+qty(actual?.r?.portion??p.portion)+' portion(s) · '+money(actual?plannedMealCost({...p,actualOnly:true,snapshot:actual.r,portion:actual.r.portion??p.portion}):plannedMealCost(p))+(done?' · Eaten':' · Planned')+(p.actualOnly?' · Unplanned log':'')+(p.time?' · '+esc(p.time):'')+(!p.actualOnly&&!p.mealId?' · No recipe linked':'')+'</p>'+(p.notes?'<p class="small">'+esc(p.notes)+'</p>':'')+'</div>'+(done?(actual?button('View log',"sharedOpenActual('"+actual.date+"',"+actual.r.id+")",'','textbtn'):''):'<div class="inline">'+button('Edit','mealPlanEditor('+p.id+')','','textbtn')+button('Eaten','mealPlanLog('+p.id+')','check','secondary')+'</div>')+'</div>'
 }
 function plannedSummary(start,end){let plans=sharedMealPlans(start,end),known=plans.filter(p=>plannedMealCost(p)!=null);return {plans,cost:lifeSum(known,plannedMealCost),known:known.length}}
 
