@@ -174,23 +174,161 @@ function finReceiptReview(r){
  const cats=finCategoryOptions(),category=cats.some(x=>x[0]===r.category)?r.category:'Other',gbp=r.currency==='GBP',amount=gbp&&Number.isSafeInteger(r.totalPence)&&r.totalPence>0?r.totalPence/100:'';
  const itemText=r.items.slice(0,30).map(i=>String(i.name||'').slice(0,150)+(Number.isSafeInteger(i.amountPence)?' — '+(gbp?money(i.amountPence):(r.currency||'Currency unknown')+' '+(i.amountPence/100).toFixed(2)):'')).join('\n');
  const warning=[r.warning,!gbp?'Currency not confirmed as GBP. Enter the actual GBP amount charged, if appropriate.':null,!finReceiptDate(r.date)?'Purchase date was not clear. Enter it manually.':null,amount===''?'Total requires manual confirmation.':null].filter(Boolean).join(' ');
- modalFrame('Review receipt','<form onsubmit="event.preventDefault();finReceiptSave()"><p class="small">Check the details against your receipt. This saves one expense, not separate expenses for every item. No image will be stored.</p>'+(warning?'<p class="small" role="status"><b>Check:</b> '+esc(warning)+'</p>':'')+lfInput('rcMerchant','Merchant / description',String(r.merchant||'').slice(0,150),'text','required maxlength="150"')+lfInput('rcDate','Purchase date',finReceiptDate(r.date)?r.date:'','date','required max="'+esc(dbDate())+'"')+lfInput('rcAmount','Total paid (£)',amount,'number','required min=".01" max="1000000" step=".01"')+lfSelect('rcAccount','Paid from',finAccountOptions(),'')+lfSelect('rcCategory','Category',cats,category)+lfText('rcItems','Receipt items (editable; recorded in notes)',itemText.slice(0,6000))+ '<p class="small">Choose the payment account if known. Check for an existing transaction before saving; historical payments before an account’s opening date will not change its balance.</p><button id="rcSave" type="submit" class="primary">Save expense</button><button type="button" class="secondary" onclick="finReceiptOpen()">Scan another photo instead</button></form>');
-}
-function finReceiptDuplicates(t,transactions=life.transactions){
- return transactions.filter(x=>x.kind==='expense'&&x.date===t.date&&x.amount===t.amount&&(x.account===t.account||x.account==null||t.account==null));
+ modalFrame('Review receipt','<form onsubmit="event.preventDefault();finReceiptSave()"><p class="small">Check the details against your receipt. This saves one expense, not separate expenses for every item. No image will be stored.</p>'+(warning?'<p class="small" role="status"><b>Check:</b> '+esc(warning)+'</p>':'')+lfInput('rcMerchant','Merchant / description',String(r.merchant||'').slice(0,150),'text','required maxlength="150"')+lfInput('rcDate','Purchase date',finReceiptDate(r.date)?r.date:'','date','required max="'+esc(dbDate())+'"')+lfInput('rcAmount','Total paid (£)',amount,'number','required min=".01" max="1000000" step=".01"')+lfSelect('rcAccount','Paid from',finAccountOptions(),'')+lfSelect('rcCategory','Category',cats,category)+lfText('rcItems','Receipt items (editable; recorded in notes)',itemText.slice(0,6000))+ '<p class="small">Choose the payment account if known. Check for an existing transaction before saving; historical payments before an account’s opening date will not change its balance.</p><button id="rcSave" type="submit" class="primary">Review transaction</button><button type="button" class="secondary" onclick="finReceiptOpen()">Scan another photo instead</button></form>');
 }
 function finReceiptSave(){
  const description=lfVal('rcMerchant'),date=lfVal('rcDate'),amount=pence(lfNum('rcAmount')),account=Number(lfVal('rcAccount'))||null,category=lfVal('rcCategory'),items=lfVal('rcItems').slice(0,6000);
  if(!description||!finReceiptDate(date)||date>dbDate()||!Number.isSafeInteger(amount)||amount<=0||amount>100000000||account&&!lifeFind('accounts',account)||!finCategoryOptions().some(x=>x[0]===category)){toast('Check merchant, date, total and account.');return}
  const t={description,date,amount,account,category,kind:'expense',to:null,recurringId:null,dueDate:null,notes:'Receipt scan (reviewed)'+(items?'\n'+items:'')};
- const duplicates=finReceiptDuplicates(t);
- if(duplicates.some(x=>x.description.trim().toLowerCase()===description.trim().toLowerCase())){toast('A matching transaction is already recorded. Edit it from Transactions instead.');return}
- if(duplicates.length&&!confirm('There is an existing expense of the same amount and date: '+duplicates.map(x=>x.description).slice(0,3).join(', ')+'. Save only if this is a separate purchase.'))return;
- const a=lifeFind('accounts',account);
- if(a&&date===a.start&&!confirm('This expense is on the account’s opening balance date. Save only if the opening balance is before this purchase, otherwise leave the account unassigned to avoid subtracting it twice. Continue?'))return;
- $('rcSave').disabled=true;lifeSave('transactions',{id:lifeId(),...t});
+ finReviewOpen([t], 'receipt');
 }
 
+let finReviewDraft=null, finCsvFile=null;
+
+function finStatementDate(value){
+ const text=value.trim(),uk=/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+ const date=uk?uk[3]+'-'+uk[2].padStart(2,'0')+'-'+uk[1].padStart(2,'0'):text;
+ return finReceiptDate(date)?date:null;
+}
+
+function finStatementAmount(value){
+ let text=value.trim().replace(/^\((.+)\)$/,'-$1').replace('£','').trim();
+ if(!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(text))return null;
+ const amount=pence(Number(text.replaceAll(',','')));
+ return Number.isSafeInteger(amount)&&Math.abs(amount)<=100000000?amount:null;
+}
+
+function finStatementRows(rows,columns,account){
+ const entries=[];let invalid=0;
+ for(const row of rows){
+  const read=key=>String(row[columns[key]]??'').trim();
+  const date=finStatementDate(read('date')),description=read('description');
+  let value=finStatementAmount(read('amount'));
+  if(columns.amount===''){
+   const debit=read('debit'),credit=read('credit'),out=debit?finStatementAmount(debit):0,into=credit?finStatementAmount(credit):0;
+   value=out!==null&&into!==null&&into>=0&&!(out&&into)?into-Math.abs(out):null;
+  }
+  if(!date||!description||!value){invalid++;continue}
+  const kind=value<0?'expense':'income';
+  entries.push({date,description,amount:Math.abs(value),kind,account,to:null,category:read('category')||(kind==='expense'?'Other':'Other income'),notes:'CSV import'});
+ }
+ return {entries,invalid};
+}
+
+function finCsv(){
+ finCsvFile=null;
+ modalFrame('Import bank CSV','<form onsubmit="event.preventDefault();finCsvRead()"><p class="small">Choose a GBP statement and map its columns before reviewing transactions.</p>'+lfSelect('fcAccount','Account',finAccountOptions(),'')+'<label for="fcFile">CSV file</label><input id="fcFile" type="file" accept=".csv,text/csv" required onchange="finCsvFile=null;$(\'fcColumns\').replaceChildren()"><button class="primary">Read columns</button></form><div id="fcColumns" aria-live="polite"></div>');
+}
+
+async function finCsvRead(){
+ const input=$('fcFile'),file=input?.files?.[0],out=$('fcColumns');
+ if(!file||file.size>2000000){toast('Choose a CSV file under 2 MB.');return}
+ try{
+  const raw=(await file.text()).replace(/^\uFEFF/,'');
+  if($('fcFile')!==input||input.files[0]!==file)return;
+  let rows=csvRows(raw);
+  if(rows[0]?.length===1&&rows[0][0].includes(';'))rows=csvRows(raw,';');
+  const headers=rows.shift();
+  if(!headers||headers.length<2||!rows.length)throw Error('Choose a statement with a header and at least one transaction.');
+  finCsvFile={file,rows};
+  const options=[['','Choose a column'],...headers.map((h,i)=>[String(i),(h||'Unnamed column')+' (column '+(i+1)+')'])];
+  const choose=(id,label,aliases)=>{const i=headers.findIndex(h=>aliases.includes(h.trim().toLowerCase()));return lfSelect(id,label,options,i<0?'':String(i))};
+  out.innerHTML='<form class="routinecard" onsubmit="event.preventDefault();finCsvReview()">'+
+   choose('fcDate','Date',['date','transaction date','booking date','posted date'])+choose('fcDescription','Description',['description','merchant','transaction description','reference','name'])+
+   choose('fcAmount','Signed amount',['amount','transaction amount','amount (gbp)'])+choose('fcDebit','Money out',['debit','money out','paid out','debit amount'])+
+   choose('fcCredit','Money in',['credit','money in','paid in','credit amount'])+choose('fcCategory','Category (optional)',['category'])+
+   '<p class="small">Use a signed amount or the money-in and money-out columns. Dates may use YYYY-MM-DD or UK day/month/year.</p><button class="primary">Review transactions</button></form>';
+ }catch(e){if($('fcFile')===input&&input.files[0]===file){finCsvFile=null;out.textContent=e.message}}
+}
+
+function finCsvReview(){
+ if(!finCsvFile||$('fcFile')?.files?.[0]!==finCsvFile.file)return;
+ const columns={date:lfVal('fcDate'),description:lfVal('fcDescription'),amount:lfVal('fcAmount'),debit:lfVal('fcDebit'),credit:lfVal('fcCredit'),category:lfVal('fcCategory')};
+ const used=[columns.date,columns.description,columns.category,...(columns.amount!==''?[columns.amount]:[columns.debit,columns.credit])].filter(v=>v!=='');
+ if(columns.date===''||columns.description===''||(columns.amount===''&&columns.debit===''&&columns.credit==='')||new Set(used).size!==used.length){toast('Choose separate columns for the date, description and amounts.');return}
+ const account=Number(lfVal('fcAccount'))||null;
+ if(account&&!lifeFind('accounts',account)){toast('Choose an existing account.');return}
+ const {entries,invalid}=finStatementRows(finCsvFile.rows,columns,account);
+ if(!entries.length){toast('No valid transactions. Check the selected columns and GBP amounts.');return}
+ finReviewOpen(entries,'statement',invalid);
+}
+
+function finReviewMatches(entry,transactions,allowTransfer){
+ const text=value=>String(value||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const date=value=>Date.parse(value+'T00:00:00Z');
+ const sameAccount=(a,b)=>a==null||b==null||String(a)===String(b);
+ const candidates=[];
+ for(const old of transactions){
+  if(old.amount!==entry.amount||old.id==null)continue;
+  const gap=Math.abs(date(old.date)-date(entry.date))/86400000;
+  if(!Number.isFinite(gap)||gap>3)continue;
+  const merchant=text(old.description),incoming=text(entry.description);
+  const similar=merchant&&incoming&&(merchant===incoming||(Math.min(merchant.length,incoming.length)>=4&&(merchant.includes(incoming)||incoming.includes(merchant))));
+  const endpoint=entry.kind==='expense'?old.account:old.to;
+  if((old.kind===entry.kind&&sameAccount(old.account,entry.account))||(old.kind==='transfer'&&entry.account!=null&&String(endpoint)===String(entry.account))){
+   if(!gap||similar||old.kind==='transfer')candidates.push({old,action:'link',score:(similar?8:0)+(gap===0?4:0)-gap});
+  }else if(allowTransfer&&['income','expense'].includes(old.kind)&&old.kind!==entry.kind&&old.account!=null&&entry.account!=null&&!sameAccount(old.account,entry.account)&&!old.recurringId){
+   candidates.push({old,action:'transfer',score:(similar?2:0)-gap});
+  }
+ }
+ return candidates.sort((a,b)=>b.score-a.score);
+}
+
+function finReviewPlan(rows,choices,transactions){
+ const result=transactions.slice(),used=new Set();let added=0,linked=0,transfers=0;
+ for(let i=0;i<rows.length;i++){
+  const row=rows[i],entry=row.entry,choice=choices[i];
+  if(choice==='skip')continue;
+  if(choice==='add'){result.push({...entry,id:lifeId()});added++;continue}
+  const match=row.matches[Number(choice)];
+  if(!match||used.has(String(match.old.id)))throw Error('Choose each existing transaction only once.');
+  const index=result.findIndex(t=>String(t.id)===String(match.old.id));
+  if(index<0||JSON.stringify(result[index])!==JSON.stringify(match.old))throw Error('A suggested match changed. Open the review again.');
+  used.add(String(match.old.id));
+  const old=result[index],note=entry.notes||'',existingNotes=old.notes||'';
+  const notes=note&&!(('\n'+existingNotes+'\n').includes('\n'+note+'\n'))?[existingNotes,note].filter(Boolean).join('\n'):existingNotes;
+  if(match.action==='transfer'){
+   const debit=entry.kind==='expense'?entry:old,credit=entry.kind==='income'?entry:old;
+   result[index]={...old,kind:'transfer',date:debit.date,account:debit.account,to:credit.account,category:'',notes};transfers++;
+  }else{
+   result[index]={...old,account:old.account??entry.account,notes};linked++;
+  }
+ }
+ return {result,added,linked,transfers};
+}
+
+function finReviewOpen(entries,source,invalid=0){
+ const baseline=JSON.stringify(life.transactions);
+ const amounts=new Map(),seen=new Set();
+ for(const transaction of life.transactions){
+  if(!amounts.has(transaction.amount))amounts.set(transaction.amount,[]);
+  amounts.get(transaction.amount).push(transaction);
+ }
+ const rows=entries.map(entry=>{
+  const key=JSON.stringify([entry.date,entry.account,entry.kind,entry.amount,entry.description.toLowerCase()]);
+  const repeated=seen.has(key);seen.add(key);
+  return {entry,repeated,matches:finReviewMatches(entry,amounts.get(entry.amount)||[],source==='statement')};
+ });
+ finReviewDraft={entries,source,invalid,rows,baseline};
+ const list=rows.map(({entry,matches,repeated},i)=>{
+  const opts=[['add','Add as a separate transaction'],['skip','Skip this entry'],...matches.map(({old,action},j)=>[String(j),(action==='transfer'?'Combine as a transfer · ':'Link to existing · ')+old.date+' · '+old.description+' · '+finAccountName(old.account)])];
+  return '<div class="routinecard"><b>'+esc(entry.description)+'</b><p class="small">'+esc(entry.date+' · '+(entry.kind==='expense'?'−':'+')+money(entry.amount)+' · '+finAccountName(entry.account))+'</p>'+(repeated?'<p class="small">An identical row appears earlier in this file. Choose Add if this is a separate transaction.</p>':'')+lfSelect('frChoice'+i,'Decision for entry '+(i+1),opts,matches.length||repeated?'skip':'add')+'</div>';
+ }).join('');
+ modalFrame('Review transactions','<form onsubmit="event.preventDefault();finReviewCommit()"><p class="small">'+entries.length+' to review'+(invalid?' · '+invalid+' invalid rows excluded':'')+'. Linking keeps one transaction and attaches the import or receipt note. Combining both sides of a transfer keeps it out of income and spending totals.</p><div style="display:grid;gap:8px;max-height:50vh;overflow:auto">'+list+'</div><button class="primary">Save reviewed transactions</button></form>');
+}
+
+function finReviewCommit(){
+ const draft=finReviewDraft;if(!draft)return;
+ if(dbBusy){toast('Wait for sync to finish before saving.');return}
+ const choices=draft.rows.map((_,i)=>lfVal('frChoice'+i));
+ if(JSON.stringify(life.transactions)!==draft.baseline){finReviewOpen(draft.entries,draft.source,draft.invalid);toast('Transactions changed. Review the refreshed matches.');return}
+ if(draft.entries.some((entry,i)=>choices[i]!=='skip'&&entry.account!=null&&!lifeFind('accounts',entry.account))){toast('An account changed. Start the import again.');return}
+ try{
+  const {result,added,linked,transfers}=finReviewPlan(draft.rows,choices,life.transactions);
+  if(result.some((t,i)=>t!==life.transactions[i]&&[t.account,t.to].some(id=>id!=null&&lifeFind('accounts',id)?.start>=t.date))&&!confirm('Some reviewed entries are on or before an account’s opening date. Check that the opening balance does not already include those entries. Save anyway?'))return;
+  life.transactions=result;finReviewDraft=null;closeModal();render();toast(added+' added · '+linked+' linked · '+transfers+' transfers');
+ }catch(e){toast(e.message)}
+}
 
 /* Visual overview uses existing recorded and scheduled data, never synthetic balances. */
 function finVisualPct(v,total){return total>0?Math.max(0,Math.min(100,100*v/total)):0}
