@@ -223,3 +223,39 @@ test('service worker replaces its old cache and can launch offline after update'
     await fixture.close();
   }
 });
+
+test('recent foods, actual planned portions and missing calories share the existing nutrition flow', async ({ page }) => {
+  const fixture = await openFixture();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => {
+      selected = dbDate();
+      const food = (id, name, n) => ({ id, name, serving: '1 bowl', ingredients: '', n });
+      const oats = food('oats', 'Oats', { kcal: 200, protein: 10 });
+      const stew = food('stew', 'Stew', { kcal: 300, protein: 20 });
+      const unknown = food('unknown', 'Unlabelled snack', {});
+      mealLibrary.push(oats, stew, unknown, food('unused', 'Unused food', {}));
+      dailyFor(selected).items.push(makeMeal(oats, 1, '08:00', 'Breakfast', 101), makeMeal(unknown, 1, '10:00', 'Snack', 102));
+      life.mealPlans.push({ id: 201, mealId: 'stew', name: 'Stew', portion: 1, date: selected, slot: 'Lunch' });
+      render();
+      openMeal();
+    });
+    await expect(page.locator('#mealSelect optgroup[label="Recently logged"] option')).toHaveText(['Unlabelled snack', 'Oats']);
+    await expect(page.locator('#mealSelect optgroup[label="Saved foods and recipes"] option')).toHaveText(['Stew', 'Unused food']);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.evaluate(() => mealPlanLog(201));
+    await expect(page.getByLabel('Servings actually eaten')).toHaveValue('1');
+    await page.getByLabel('Servings actually eaten').fill('1.5');
+    await expect(page.locator('#actualMealNutrition')).toHaveText('450 kcal · 30 g protein');
+    await page.getByRole('button', { name: 'Log meal', exact: true }).click();
+    expect(await page.evaluate(() => ({planned:life.mealPlans[0].portion, actual:sharedMealLog(life.mealPlans[0]).r.portion, totals:mealTotals(mealRecords()).sums.kcal}))).toEqual({planned:1, actual:1.5, totals:650});
+    await page.getByText('1 log is missing calories', { exact: true }).click();
+    await page.getByRole('button', {name:'Unlabelled snack', exact:true}).click();
+    await page.getByLabel('Calories per serving (kcal)').fill('0');
+    await page.getByRole('button', {name:'Save changes', exact:true}).click();
+    await expect(page.getByText(/log is missing calories/)).toHaveCount(0);
+    expect(await page.evaluate(() => ({known:mealTotals(mealRecords()).counts.kcal, template:mealById('unknown').n}))).toEqual({known:3, template:{}});
+  } finally {
+    await fixture.close();
+  }
+});
