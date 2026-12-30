@@ -3,7 +3,7 @@ let organiser=[],hubTab='Calendar',hubRange='Month',hubUndo=null,hubQuery='',hub
 const hubKinds=['Calendar','Home','Inventory','Wardrobe','Outfits','Wishlist','Insights','Search','Options'];
 const hubPrefs=()=>dbRead('pesh-hub-view',{})||{};
 function hubSet(name,value){try{localStorage.setItem('pesh-hub-view',JSON.stringify({...hubPrefs(),[name]:value}));render()}catch{toast('Device storage unavailable')}}
-function hubGo(tab){hubTab=tab;go('hub')}
+function hubGo(tab){hubTab=tab;hubFilter='All';go('hub')}
 const hubFind=id=>organiser.find(x=>x.id===id);
 const hubList=kind=>organiser.filter(x=>x.kind===kind);
 const hubTotal=(xs,k)=>lifeSum(xs,x=>Number(x[k])||0);
@@ -66,6 +66,7 @@ function hubSave(kind,id){
  if(kind==='Calendar'&&x.status==='Completed'&&x.date!==old?.date)delete x.status;
  if(x.repeat&&x.repeat!=='Once'&&!x.date)return toast('Set a start date for repeat reminders.');
  if(x.kind==='Inventory'&&x.qty<0)return;
+ if(kind==='Calendar'&&page==='hub'&&hubTab==='Calendar'){selected=x.date;hubFilter='All'}
  hubPut(x);
 }
 function hubDue(x,start,end){
@@ -100,8 +101,8 @@ function hubCard(x){
  x.pieces?.map(id=>hubFind(id)?.name).filter(Boolean).join(', '),x.estimate!==''&&x.estimate!=null&&money(x.estimate)+' estimated',
  x.cost!==''&&x.cost!=null&&money(x.cost)+' actual',x.lastDone&&'Last done '+hubLabel(x.lastDone)].filter(Boolean);
  const action=(label,fn)=>hubBtn(label,fn+'('+x.id+')');
- return '<article class="hub-card"><div><h3>'+esc(x.name)+'</h3><p class="small">'+esc(bits.join(' · '))+'</p>'+
- (x.notes?'<p class="small">'+esc(x.notes)+'</p>':'')+'</div><div class="inline">'+
+ return '<article class="hub-card"><div><div class="eyebrow">'+esc((x.star?'★ Pinned · ':'')+x.kind)+'</div><h3>'+esc(x.name)+'</h3><div class="hub-tags">'+bits.map(b=>'<span class="'+(['Low stock','Expired','Expires soon'].includes(b)?'hub-warn':'')+'">'+esc(b)+'</span>').join('')+'</div>'+
+ (x.notes?'<details><summary>Notes</summary><p class="small">'+esc(x.notes)+'</p></details>':'')+'</div><div class="inline">'+
  button('Edit',"hubEdit('"+x.kind+"',"+x.id+")",'','secondary')+
  action(x.star?'Unpin':'Pin','hubPin')+
  (x.kind==='Inventory'?action('Add to shopping list','hubShopping'):'')+
@@ -115,12 +116,14 @@ function hubCollection(k){
  const rows=hubList(k).sort((a,b)=>Number(!!b.star)-Number(!!a.star)||(a.room||a.group||'').localeCompare(b.room||b.group||'')||a.name.localeCompare(b.name));
  const intro={Home:'Projects, room measurements and maintenance. Recording a cost here does not create a bank transaction.',Wardrobe:'Track purchases and cost per wear. Use Outfits to combine pieces.',Outfits:'Plan combinations and log a wear for each piece.',Inventory:'Track household supplies separately from recipe pantry stock.',Wishlist:'Planned purchases are separate from actual spending.'};
  const total=k==='Home'||k==='Wishlist'?money(hubTotal(rows,'estimate'))+' estimated'+(k==='Home'?' · '+money(hubTotal(rows,'cost'))+' actual':''):k==='Inventory'?rows.filter(x=>x.qty<=x.min).length+' low on stock':k==='Wardrobe'?money(hubTotal(rows,'cost'))+' total cost':'';
- return lifePanel(k,intro[k],'<p>'+esc(total)+'</p>'+ (rows.map(hubCard).join('')||'<p class="empty">No entries yet.</p>'),
+ return lifePanel(k,intro[k],'<div class="hub-between"><strong>'+rows.length+' '+(rows.length===1?'entry':'entries')+'</strong><span>'+esc(total)+'</span></div>'+
+ (rows.length?'<div class="hub-cards">'+rows.map(hubCard).join('')+'</div>':'<p class="empty">'+esc(({Home:'Add your first room project or maintenance task.',Inventory:'Add supplies to track low stock and expiry dates.',Wardrobe:'Add your first piece to start tracking wears.',Outfits:'Combine wardrobe pieces into an outfit.',Wishlist:'Save a purchase with its estimated cost.'})[k])+'</p>'),
  k==='Outfits'&&!hubList('Wardrobe').length?hubBtn('Add clothes',"hubGo('Wardrobe')"):button('New entry',"hubEdit('"+k+"')"));
 }
 function hubDayRows(start,end){
  const map=new Map(),push=(d,x)=>{if(!map.has(d))map.set(d,[]);map.get(d).push(x)};
  for(const x of organiser)for(const d of hubDue(x,start,end))push(d,{name:x.name,kind:x.kind,time:x.time,x});
+ for(const x of hubList('Calendar'))if(x.status==='Completed'&&x.date>=start&&x.date<=end)push(x.date,{name:x.name,kind:x.kind,time:x.time,x,done:true});
  for(const {b,date,paid} of finOccurrences(start,end))push(date,{name:b.name+' · '+money(b.amount),kind:paid?'Recorded':'Finance'});
  for(const p of sharedMealPlans(start,end))push(p.date,{name:sharedMealTitle(p),kind:'Meal',time:p.time,done:plannedDone(p)});
  if(hubRange!=='Year')for(let d=start;d<=end;d=add(d,1)){
@@ -130,43 +133,83 @@ function hubDayRows(start,end){
  }
  return map;
 }
-function hubSelect(d){selected=d;hubRange='Day';render()}
-function hubShift(n){selected=hubRange==='Year'?lifeMonthAdd(selected,12*n):hubRange==='Month'?lifeMonthAdd(selected,n):add(selected,n*(hubRange==='Week'?7:1));render()}
+let hubFilter='All';
+function hubSelect(d){
+ selected=d;render();
+ const cell=document.querySelector('.hub-date[aria-pressed="true"]');
+ cell?.focus({preventScroll:true});
+}
+function hubShift(n){
+ if(hubRange==='Month'||hubRange==='Year'){
+  const m=lifeMonthAdd(selected,n*(hubRange==='Year'?12:1));
+  selected=lifeMonth(m)+'-'+String(Math.min(Number(selected.slice(-2)),Number(lifeMonthEnd(m).slice(-2)))).padStart(2,'0');
+ }else selected=add(selected,n*(hubRange==='Week'?7:1));
+ render();
+}
 function hubDrop(e,d){
  e.preventDefault();const x=hubFind(hubDrag);hubDrag=null;
- if(x?.kind==='Calendar'&&x.repeat==='Once'&&x.date!==d&&confirm('Move '+x.name+' to '+hubLabel(d)+'?'))hubPut({...x,date:d});
+ if(x?.kind==='Calendar'&&x.repeat==='Once'&&x.date!==d&&confirm('Move '+x.name+' to '+hubLabel(d)+'?')){
+  selected=d;hubPut({...x,date:d});
+ }
+}
+function hubCategory(e){
+ if(e.kind==='Finance'||e.kind==='Recorded')return 'Money';
+ if(e.kind==='Meal')return 'Meals';
+ return e.x?e.kind==='Calendar'?'Events':'Life':'Activities';
+}
+function hubAgendaEntry(e){
+ const x=e.x,cat=hubCategory(e);
+ const action=x?"hubEdit('"+x.kind+"',"+x.id+")":cat==='Meals'?"nutritionTab='planner';go('nutrition')":cat==='Money'?"financeTab='recurring';go('finance')":"go('today')";
+ const drag=x?.kind==='Calendar'&&x.repeat==='Once'?' draggable="true" ondragstart="hubDrag='+x.id+'" ondragend="hubDrag=null"':'';
+ const type=x?.type||e.kind;
+ const meta=[x?.star?'★ Pinned':'',type,x?.room||x?.group,x?.repeat&&x.repeat!=='Once'?x.repeat:'',e.done?'Completed':''].filter(Boolean);
+ return '<div class="hub-line" data-hue="'+cat+'">'+
+  '<button class="hub-event"'+drag+' onclick="'+action+'"><span class="hub-time">'+esc(e.time||'Anytime')+'</span>'+
+  '<span class="hub-detail"><strong>'+esc(e.name)+'</strong><small>'+esc(meta.join(' · '))+'</small></span>'+ic('right')+'</button>'+
+  (x?.kind==='Calendar'&&hubRange==='Day'?hubBtn(x.star?'Unpin':'Pin','hubPin('+x.id+')'):'')+
+  (x&&['Home','Calendar'].includes(x.kind)&&x.status!=='Completed'&&x.date===selected?'<button class="hub-finish" aria-label="Complete '+esc(e.name)+'" title="Complete" onclick="hubComplete('+x.id+')">'+ic('check')+'</button>':'')+
+  '</div>';
+}
+function hubAgenda(events){
+ const groups=[['Any time',[]],['Morning',[]],['Afternoon',[]],['Evening',[]]];
+ for(const e of events)groups[!e.time?0:e.time<'12:00'?1:e.time<'18:00'?2:3][1].push(e);
+ return '<section class="panel hub-agenda" aria-label="Selected day"><div class="hub-between"><div aria-live="polite"><div class="eyebrow">'+esc(fmt(selected,{weekday:'long'}))+'</div><h2>'+esc(hubLabel(selected))+'</h2></div><span class="hub-sum">'+events.length+' '+(events.length===1?'entry':'entries')+'</span></div>'+
+ (events.length?groups.filter(g=>g[1].length).map(([label,items])=>'<section class="hub-period"><h3>'+label+'</h3>'+items.map(hubAgendaEntry).join('')+'</section>').join(''):
+ '<p class="empty">'+(hubFilter==='All'?'Nothing planned for this date.':'No matching entries. '+hubBtn('Show all',"hubFilter='All';render()"))+'</p>')+
+ '<div class="hub-end">'+hubBtn('Open day',"go('today')")+hubBtn('Add event',"hubEdit('Calendar')")+'</div></section>';
 }
 function hubCalendar(){
  const yr=selected.slice(0,4),month=hubRange==='Month',year=hubRange==='Year',week=hubRange==='Week';
  const start=year?yr+'-01-01':month?lifeMonthStart(selected):week?lifeWeek()[0]:selected;
- const end=year?yr+'-12-31':month?lifeMonthEnd(selected):week?add(start,6):start,rows=hubDayRows(start,end);
- const controls='<div class="inline">'+['Day','Week','Month','Year'].map(k=>button(k,"hubRange='"+k+"';render()",'',k===hubRange?'primary':'secondary')).join('')+'</div>';
- const range=year?yr:month?fmt(start,{month:'long',year:'numeric'}):hubLabel(start)+(week?' – '+hubLabel(end):'');
- let body='<div class="inline">'+hubBtn('Previous','hubShift(-1)')+'<b>'+esc(range)+'</b>'+hubBtn('Next','hubShift(1)')+hubBtn('Today','hubSelect(dbDate())')+'</div>';
+ const end=year?yr+'-12-31':month?lifeMonthEnd(selected):week?add(start,6):start;
+ const range=year?yr:month?fmt(start,{month:'long',year:'numeric'}):week?fmt(start,{day:'numeric',month:'short'})+' – '+hubLabel(end):hubLabel(start);
+ const controls='<div class="hub-toolbar"><div class="hub-segments" role="group" aria-label="Calendar view">'+['Day','Week','Month','Year'].map(k=>'<button aria-pressed="'+(k===hubRange)+'" onclick="hubRange=\''+k+'\';render()">'+k+'</button>').join('')+'</div>'+
+ (year?'':'<select aria-label="Filter calendar" onchange="hubFilter=this.value;render()">'+lifeOptions(['All','Events','Activities','Meals','Money','Life'].map(k=>[k,k==='All'?'All entries':k]),hubFilter)+'</select>')+
+ button('New event',"hubEdit('Calendar')")+'</div>';
+ const bar='<div class="hub-navigation"><button aria-label="Previous '+hubRange.toLowerCase()+'" onclick="hubShift(-1)">'+ic('left')+'</button><h2>'+esc(range)+'</h2><button aria-label="Next '+hubRange.toLowerCase()+'" onclick="hubShift(1)">'+ic('right')+'</button>'+hubBtn('Today','hubSelect(dbDate())')+'</div>';
  if(year){
-  body+='<div class="hub-year">'+Array.from({length:12},(_,i)=>{
+  return controls+'<section class="panel">'+bar+'<div class="hub-year">'+Array.from({length:12},(_,i)=>{
    const m=lifeMonthAdd(start,i),out=finOccurrences(m,lifeMonthEnd(m)).filter(a=>a.b.kind==='expense');
    const count=organiser.reduce((s,x)=>s+hubDue(x,m,lifeMonthEnd(m)).length,0);
-   return hubBtn(fmt(m,{month:'long'})+' · '+count+' entries · '+money(lifeSum(out,a=>a.b.amount)),"selected='"+m+"';hubRange='Month';render()");
-  }).join('')+'</div><p class="small">Life entries and scheduled expenses, including paid bills.</p>';
- }else{
-  body+='<div class="hub-grid '+(month?'hub-month':'')+'">';
-  if(month)body+=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(n=>'<small>'+n+'</small>').join('')+'<span></span>'.repeat((dayDate(start).getDay()+6)%7);
-  for(let d=start;d<=end;d=add(d,1)){
-   const events=(rows.get(d)||[]).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
-   body+='<div class="hub-cell '+(d===dbDate()?'hub-now':'')+'" ondragover="event.preventDefault()" ondrop="hubDrop(event,\''+d+'\')">'+
-    '<button class="hub-date" aria-label="'+hubLabel(d)+'" onclick="hubSelect(\''+d+'\')">'+(month?Number(d.slice(-2)):fmt(d,{weekday:'short',day:'numeric',month:'short'}))+'</button>'+
-    events.slice(0,month?3:events.length).map(e=>{
-     const x=e.x,action=x?"hubEdit('"+x.kind+"',"+x.id+")":"selected='"+d+"';"+(e.kind==='Meal'?"nutritionTab='planner';go('nutrition')":['Recorded','Finance'].includes(e.kind)?"financeTab='recurring';go('finance')":"go('today')");
-     const label=(e.done?'✓ ':'')+(e.time?e.time+' ':'')+e.name;
-     return '<button class="hub-event" '+(x?.kind==='Calendar'&&x.repeat==='Once'?'draggable="true" ondragstart="hubDrag='+x.id+'" ondragend="hubDrag=null"':'')+' onclick="'+action+'" title="'+esc(label)+'">'+esc(label)+'</button>';
-    }).join('')+(month&&events.length>3?'<button class="hub-date" onclick="hubSelect(\''+d+'\')">+'+(events.length-3)+'</button>':'')+
-    (!month?hubBtn('Add event',"hubEdit('Calendar',null,'"+d+"')"):'')+'</div>';
-  }
-  body+='</div>';
+   return '<button onclick="selected=\''+m+'\';hubRange=\'Month\';hubFilter=\'All\';render()"><b>'+fmt(m,{month:'long'})+'</b><small>'+count+' Life entries</small><strong>'+money(lifeSum(out,a=>a.b.amount))+'</strong></button>';
+  }).join('')+'</div><p class="small">Amounts include all scheduled expenses, including paid bills.</p></section>';
  }
- return lifePanel('Calendar','Select a date for details. Drag one-off events between days or edit their date.',controls+body,button('New event',"hubEdit('Calendar')"))+
- (hubRange==='Day'?hubList('Calendar').filter(x=>hubDue(x,start,end).length||x.date===start&&x.status==='Completed').map(hubCard).join(''):'');
+ const rows=hubDayRows(start,end);
+ const events=d=>(rows.get(d)||[]).filter(e=>hubFilter==='All'||hubCategory(e)===hubFilter).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const agenda=hubAgenda(events(selected));
+ if(!month&&!week)return controls+'<div class="hub-day">'+bar+agenda+'</div>';
+ let grid='<div class="hub-grid '+(week?'hub-week':'hub-month')+'">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(n=>'<span class="hub-weekday">'+n+'</span>').join('')+'<span></span>'.repeat((dayDate(start).getDay()+6)%7);
+ for(let d=start;d<=end;d=add(d,1)){
+  const entries=events(d);
+  const count=entries.length;
+  grid+='<button type="button" class="hub-date" aria-label="'+hubLabel(d)+', '+count+' entries" aria-pressed="'+(selected===d)+'" '+(d===dbDate()?'aria-current="date" ':'')+'onclick="hubSelect(\''+d+'\')" ondragover="event.preventDefault()" ondrop="hubDrop(event,\''+d+'\')">'+
+   '<span class="hub-daynum">'+Number(d.slice(-2))+'</span>'+
+   (count?'<span class="hub-count">'+count+'</span>':'')+
+   '<span class="hub-marks">'+[...new Set(entries.map(hubCategory))].slice(0,3).map(cat=>'<i data-hue="'+cat+'"></i>').join('')+'</span>'+
+   (month?entries.slice(0,2).map(e=>'<span class="hub-preview" data-hue="'+hubCategory(e)+'">'+esc((e.time?e.time+' ':'')+e.name)+'</span>').join(''):'')+'</button>';
+ }
+ return controls+'<div class="hub-layout '+(week?'hub-compact':'')+'"><section class="panel hub-picker">'+bar+grid+'</div>'+
+ '<p class="small hub-hint">Select a date for its agenda. Drag a one-off event from the agenda to another date.</p></section>'+agenda+'</div>';
 }
 function hubPayday(now){
  const chosen=hubPrefs().payday;
@@ -220,7 +263,7 @@ function hubSearch(){
 }
 function hubPage(){
  return heading('Life','Plan your time, home and spending.',hubUndo&&equal(hubUndo.after,organiser)?hubBtn('Undo last Life change','hubBack()'):'')+
- '<nav class="activity-local-tabs hub-tabs" aria-label="Life sections">'+hubKinds.map(k=>button(k,"hubGo('"+k+"')",'',k===hubTab?'primary':'secondary')).join('')+'</nav><div class="stack hub-content">'+
+ '<nav class="hub-tabs" aria-label="Life sections">'+hubKinds.map(k=>'<button '+(k===hubTab?'aria-current="page" ':'')+'onclick="hubGo(\''+k+'\')">'+k+'</button>').join('')+'</nav><div class="hub-content '+(['Insights','Options'].includes(hubTab)?'hub-split':'')+'">'+
  (hubTab==='Calendar'?hubCalendar():hubTab==='Insights'?hubInsight():hubTab==='Search'?hubSearch():hubTab==='Options'?hubOptions():hubCollection(hubTab))+'</div>';
 }
 function hubAttention(){
