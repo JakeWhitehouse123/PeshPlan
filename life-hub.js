@@ -1,9 +1,7 @@
 /* Extra records travel alongside the daybook. No assistant or account access required. */
-let organiser=[],hubTab='Calendar',hubRange='Month',hubUndo=null,hubQuery='',hubDrag=null;
-const hubKinds=['Calendar','Home','Inventory','Wardrobe','Outfits','Wishlist','Insights','Search','Options'];
+let organiser=[],hubRange='Month',hubUndo=null,hubQuery='',hubDrag=null;
 const hubPrefs=()=>dbRead('pesh-hub-view',{})||{};
 function hubSet(name,value){try{localStorage.setItem('pesh-hub-view',JSON.stringify({...hubPrefs(),[name]:value}));render()}catch{toast('Device storage unavailable')}}
-function hubGo(tab){hubTab=tab;hubFilter='All';go('hub')}
 const hubFind=id=>organiser.find(x=>x.id===id);
 const hubList=kind=>organiser.filter(x=>x.kind===kind);
 const hubTotal=(xs,k)=>lifeSum(xs,x=>Number(x[k])||0);
@@ -15,15 +13,18 @@ function hubCommit(next){
 }
 function hubBack(){
  if(!hubUndo||!equal(hubUndo.after,organiser))return toast('Records changed. Refresh before editing.');
+ const removed=organiser.filter(x=>x.kind==='Home'&&!hubUndo.before.some(y=>y.id===x.id));
+ if(removed.some(job=>life.transactions.some(t=>t.projectId===job.id)))return toast('Unlink the related transactions before undoing this project.');
  organiser=hubUndo.before;hubUndo=null;render();toast('Change undone');
 }
 function hubPut(x){hubCommit([...organiser.filter(a=>a.id!==x.id),x])}
 function hubDelete(id){
+ if(organiser.some(x=>x.projectId===id)||life.transactions.some(t=>t.projectId===id))return toast('Unlink the related inventory items and transactions before deleting this project.');
  if(organiser.some(x=>x.pieces?.includes(id)))return toast('Remove this item from its outfits first.');
  if(confirm('Delete this entry? Linked transactions stay in Finance.'))hubCommit(organiser.filter(x=>x.id!==id))
 }
 const hubFields={
- Calendar:['date','time','type','repeat'],Home:['room','status','estimate','cost','date','repeat','measure','colour','url','photo'],
+ Calendar:['date','time','type','repeat'],Home:['room','type','status','estimate','cost','date','repeat','measure','colour','url','photo'],
  Inventory:['group','qty','min','unit','date'],Wardrobe:['group','colour','cost','wears','url','photo'],
  Outfits:['pieces','date'],Wishlist:['group','estimate','date','url','photo']
 };
@@ -41,6 +42,7 @@ function hubEdit(kind,id=null,date=selected){
    fields+='<fieldset><legend>Wardrobe items</legend>'+hubList('Wardrobe').map(w=>'<label class="completed-label"><input name="piece" type="checkbox" value="'+w.id+'" '+(x.pieces?.includes(w.id)?'checked':'')+'>'+esc(w.name)+'</label>').join('')+'</fieldset>';continue
   }
   let [label,t='text']=hubDefinitions[k];
+  if(k==='type'&&kind==='Home'){fields+=lfSelect('hubtype','Job type',[['Renovation','Renovation'],['Maintenance','Maintenance']],houseMaintenance(x)?'Maintenance':'Renovation');continue}
   if(k==='date')label=({Home:'Due / maintenance date',Inventory:'Expiry date',Wishlist:'Target date',Outfits:'Plan to wear on'})[kind]||label;
   const v=x[k]??'',number=t==='number'||t==='money';
   fields+=Array.isArray(t)?lfSelect('hub'+k,label,t.map(n=>[n,n]),v):
@@ -48,6 +50,7 @@ function hubEdit(kind,id=null,date=selected){
       (number?'min="0" max="99999999" step="'+(k==='wears'?'1':'0.01')+'"':'maxlength="600"')+
       (k==='date'&&kind==='Calendar'||['qty','min'].includes(k)?' required':''));
  }
+ if(kind==='Inventory')fields+=houseLinkField('hubProject',x.projectId);
  fields+=lfText('hubNotes','Notes',x.notes||'');
  lfForm(id?'Edit '+esc(kind):'New entry · '+esc(kind),fields,"hubSave('"+kind+"',"+id+")",id?'hubDelete('+id+')':'');
 }
@@ -65,8 +68,10 @@ function hubSave(kind,id){
  }
  if(kind==='Calendar'&&x.status==='Completed'&&x.date!==old?.date)delete x.status;
  if(x.repeat&&x.repeat!=='Once'&&!x.date)return toast('Set a start date for repeat reminders.');
- if(x.kind==='Inventory'&&x.qty<0)return;
- if(kind==='Calendar'&&page==='hub'&&hubTab==='Calendar'){selected=x.date;hubFilter='All'}
+ if(kind==='Home'&&page==='home'&&['Home','Maintenance'].includes(homeTab))homeTab=houseMaintenance(x)?'Maintenance':'Home';
+ if(kind==='Home'&&page==='home'&&homeTab==='Rooms'&&roomFilter)roomFilter=houseRoom(x);
+ if(x.kind==='Inventory'){if(x.qty<0)return;x.projectId=Number($('hubProject')?.value)||null}
+ if(kind==='Calendar'&&page==='calendar'){selected=x.date;hubFilter='All'}
  hubPut(x);
 }
 function hubDue(x,start,end){
@@ -90,12 +95,12 @@ function hubShopping(id){
 function hubExpense(id){
  const x=hubFind(id);if(!x)return;
  if(life.transactions.some(t=>t.description===x.name&&t.kind==='expense'&&t.amount===(x.cost||x.estimate))&&!confirm('A matching expense is already recorded. Open another expense?'))return;
- finTransaction();$('ftDescription').value=x.name;$('ftCategory').value=x.kind==='Wardrobe'?'Clothing':'Home & garden';
+ finTransaction();if(x.kind==='Home'&&$('ftProject'))$('ftProject').value=id;$('ftDescription').value=x.name;$('ftCategory').value=x.kind==='Wardrobe'?'Clothing':'Home & garden';
  $('ftAmount').value=(x.cost||x.estimate)?(x.cost||x.estimate)/100:'';
 }
 function hubCard(x){
  const low=x.kind==='Inventory'&&x.qty<=x.min,expiry=x.kind==='Inventory'&&x.date&&x.date<=add(dbDate(),3);
- const bits=[x.room,x.group,x.type,x.status,x.colour,x.measure,x.date&&hubLabel(x.date),x.time,x.repeat!=='Once'&&x.repeat,
+ const bits=[x.projectId&&hubFind(x.projectId)?.name,x.room,x.group,x.type,x.status,x.colour,x.measure,x.date&&hubLabel(x.date),x.time,x.repeat!=='Once'&&x.repeat,
  x.kind==='Inventory'&&x.qty+' '+x.unit,low&&'Low stock',expiry&&(x.date<dbDate()?'Expired':'Expires soon'),
  x.kind==='Wardrobe'&&(x.wears||0)+' wears',x.wears>0&&x.cost&&money(Math.round(x.cost/x.wears))+' per wear',
  x.pieces?.map(id=>hubFind(id)?.name).filter(Boolean).join(', '),x.estimate!==''&&x.estimate!=null&&money(x.estimate)+' estimated',
@@ -105,6 +110,7 @@ function hubCard(x){
  (x.notes?'<details><summary>Notes</summary><p class="small">'+esc(x.notes)+'</p></details>':'')+'</div><div class="inline">'+
  button('Edit',"hubEdit('"+x.kind+"',"+x.id+")",'','secondary')+
  action(x.star?'Unpin':'Pin','hubPin')+
+ (x.kind==='Home'?action('Project links','houseLinks'):'')+
  (x.kind==='Inventory'?action('Add to shopping list','hubShopping'):'')+
  (['Wardrobe','Outfits'].includes(x.kind)?action('Worn today','hubWear'):'')+
  (['Home','Wardrobe'].includes(x.kind)?action('Record expense','hubExpense'):'')+
@@ -155,7 +161,7 @@ function hubDrop(e,d){
 function hubCategory(e){
  if(e.kind==='Finance'||e.kind==='Recorded')return 'Money';
  if(e.kind==='Meal')return 'Meals';
- return e.x?e.kind==='Calendar'?'Events':'Life':'Activities';
+ return e.x?e.kind==='Calendar'?'Events':'Household':'Activities';
 }
 function hubAgendaEntry(e){
  const x=e.x,cat=hubCategory(e);
@@ -184,14 +190,14 @@ function hubCalendar(){
  const end=year?yr+'-12-31':month?lifeMonthEnd(selected):week?add(start,6):start;
  const range=year?yr:month?fmt(start,{month:'long',year:'numeric'}):week?fmt(start,{day:'numeric',month:'short'})+' – '+hubLabel(end):hubLabel(start);
  const controls='<div class="hub-toolbar"><div class="hub-segments" role="group" aria-label="Calendar view">'+['Day','Week','Month','Year'].map(k=>'<button aria-pressed="'+(k===hubRange)+'" onclick="hubRange=\''+k+'\';render()">'+k+'</button>').join('')+'</div>'+
- (year?'':'<select aria-label="Filter calendar" onchange="hubFilter=this.value;render()">'+lifeOptions(['All','Events','Activities','Meals','Money','Life'].map(k=>[k,k==='All'?'All entries':k]),hubFilter)+'</select>')+
+ (year?'':'<select aria-label="Filter calendar" onchange="hubFilter=this.value;render()">'+lifeOptions(['All','Events','Activities','Meals','Money','Household'].map(k=>[k,k==='All'?'All entries':k]),hubFilter)+'</select>')+
  button('New event',"hubEdit('Calendar')")+'</div>';
  const bar='<div class="hub-navigation"><button aria-label="Previous '+hubRange.toLowerCase()+'" onclick="hubShift(-1)">'+ic('left')+'</button><h2>'+esc(range)+'</h2><button aria-label="Next '+hubRange.toLowerCase()+'" onclick="hubShift(1)">'+ic('right')+'</button>'+hubBtn('Today','hubSelect(dbDate())')+'</div>';
  if(year){
   return controls+'<section class="panel">'+bar+'<div class="hub-year">'+Array.from({length:12},(_,i)=>{
    const m=lifeMonthAdd(start,i),out=finOccurrences(m,lifeMonthEnd(m)).filter(a=>a.b.kind==='expense');
    const count=organiser.reduce((s,x)=>s+hubDue(x,m,lifeMonthEnd(m)).length,0);
-   return '<button onclick="selected=\''+m+'\';hubRange=\'Month\';hubFilter=\'All\';render()"><b>'+fmt(m,{month:'long'})+'</b><small>'+count+' Life entries</small><strong>'+money(lifeSum(out,a=>a.b.amount))+'</strong></button>';
+   return '<button onclick="selected=\''+m+'\';hubRange=\'Month\';hubFilter=\'All\';render()"><b>'+fmt(m,{month:'long'})+'</b><small>'+count+' household entries</small><strong>'+money(lifeSum(out,a=>a.b.amount))+'</strong></button>';
   }).join('')+'</div><p class="small">Amounts include all scheduled expenses, including paid bills.</p></section>';
  }
  const rows=hubDayRows(start,end);
@@ -257,14 +263,73 @@ function hubSearchResults(){
  return found.slice(0,60).join('')||'<p class="empty">'+(q?'No results.':'Pin an entry to see it here.')+'</p>';
 }
 function hubSearch(){
- return lifePanel('Search & favourites','Search Life entries, day records, meals and transactions. Showing up to 60 results.',
+ return lifePanel('Search & favourites','Search household entries, day records, meals and transactions. Showing up to 60 results.',
  lfInput('hubQuery','Search',hubQuery,'search',"oninput=\"hubQuery=this.value;$('hubResults').innerHTML=hubSearchResults()\"")+
  '<div class="stack" id="hubResults">'+hubSearchResults()+'</div>');
 }
-function hubPage(){
- return heading('Life','Plan your time, home and spending.',hubUndo&&equal(hubUndo.after,organiser)?hubBtn('Undo last Life change','hubBack()'):'')+
- '<nav class="hub-tabs" aria-label="Life sections">'+hubKinds.map(k=>'<button '+(k===hubTab?'aria-current="page" ':'')+'onclick="hubGo(\''+k+'\')">'+k+'</button>').join('')+'</nav><div class="hub-content '+(['Insights','Options'].includes(hubTab)?'hub-split':'')+'">'+
- (hubTab==='Calendar'?hubCalendar():hubTab==='Insights'?hubInsight():hubTab==='Search'?hubSearch():hubTab==='Options'?hubOptions():hubCollection(hubTab))+'</div>';
+let homeTab='Overview',roomFilter=null;
+const houseTabs=[['Overview','Overview'],['Rooms','Rooms'],['Home','Renovations'],['Maintenance','Maintenance'],['Inventory','Inventory'],['Wardrobe','Wardrobe']];
+function hubUndoButton(){
+ return hubUndo&&equal(hubUndo.after,organiser)?hubBtn('Undo last change','hubBack()'):'';
+}
+function hubGo(tab){
+ hubFilter='All';
+ if(tab==='Wishlist'){financeTab='wishlist';go('finance');return}
+ if(tab==='Options'||tab==='Search'||tab==='Insights'||tab==='Calendar'){go(tab.toLowerCase());return}
+ homeTab=tab;roomFilter=null;go('home');
+}
+const houseRoom=x=>x.room?.trim()||'Unassigned';
+const houseMaintenance=x=>x.type==='Maintenance'||(!x.type&&x.repeat&&x.repeat!=='Once');
+function houseRooms(){
+ return [...new Set(hubList('Home').map(houseRoom))].sort((a,b)=>a.localeCompare(b));
+}
+function houseOpenRoom(i){roomFilter=houseRooms()[i]??null;homeTab='Rooms';go('home')}
+function houseNew(){
+ hubEdit('Home');
+ if(roomFilter&&roomFilter!=='Unassigned')$('hubroom').value=roomFilter;
+ if(homeTab==='Maintenance')$('hubtype').value='Maintenance';
+}
+function houseStats(rows){
+ const open=rows.filter(x=>x.status!=='Completed'),now=dbDate(),through=add(now,6);
+ const due=open.filter(x=>x.date&&x.date<=through);
+ return '<div class="house-stats">'+lifeStat('Estimated cost',money(hubTotal(rows,'estimate')),'Across '+rows.length+' jobs')+lifeStat('Actual cost',money(hubTotal(rows,'cost')),'As entered on jobs')+lifeStat('Outstanding',open.length,due.length+' due within 7 days or overdue')+'</div>';
+}
+function houseProgress(){
+ const all=hubList('Home'),done=all.filter(x=>x.status==='Completed').length;
+ return lifePanel('Home projects',done+' of '+all.length+' jobs complete',lifeBar(done,all.length)+
+ '<p class="small">'+money(hubTotal(all,'cost'))+' actual · '+money(hubTotal(all,'estimate'))+' estimated</p>',hubBtn('View projects',"hubGo('Home')"));
+}
+function houseRoomGrid(){
+ const rooms=houseRooms();
+ return lifePanel('Rooms','Grouped by the room on each job.',rooms.length?'<div class="house-rooms">'+rooms.map((room,i)=>{
+  const jobs=hubList('Home').filter(x=>houseRoom(x)===room);
+  const colours=[...new Set(jobs.map(x=>x.colour).filter(Boolean))];
+  return '<button onclick="houseOpenRoom('+i+')">'+ic('home')+'<strong>'+esc(room)+'</strong><span>'+esc(colours.join(' · ')||'No finish specified')+'</span><small>'+jobs.filter(x=>x.status!=='Completed').length+' open · '+money(hubTotal(jobs,'cost'))+' spent</small></button>';
+ }).join('')+'</div>':'<p class="empty">Add a project and enter its room to start.</p>',button('New project','houseNew()'));
+}
+function houseOverview(){
+ const jobs=hubList('Home'),next=jobs.filter(x=>x.date&&x.status!=='Completed').sort((a,b)=>a.date.localeCompare(b.date));
+ const low=hubList('Inventory').filter(x=>x.qty<=x.min).length;
+ return houseStats(jobs)+houseRoomGrid()+'<div class="house-pair">'+lifePanel('Upcoming & overdue','Earliest due dates first',next.length?'<div class="quickchoices">'+next.slice(0,5).map(x=>overviewLink('calendar',x.name,houseRoom(x)+' · '+hubLabel(x.date),"houseDate("+x.id+")")).join('')+'</div>':'<p class="empty">No outstanding jobs with dates.</p>',hubBtn('Calendar',"hubGo('Calendar')"))+
+ lifePanel('Household','Supplies, clothing and costs','<div class="quickchoices">'+overviewLink('book','Inventory',low+' low on stock',"hubGo('Inventory')")+overviewLink('library','Wardrobe',hubList('Wardrobe').length+' pieces · '+hubList('Outfits').length+' outfits',"hubGo('Wardrobe')")+overviewLink('wallet','Monthly budgets','Review home and garden spending',"financeTab='budgets';go('finance')")+overviewLink('chart','Progress','Review completed jobs and cost totals',"go('insights')")+'</div>')+'</div>';
+}
+function houseDate(id){
+ const job=hubFind(id);if(!job?.date)return;
+ selected=job.date;hubRange='Day';hubGo('Calendar');
+}
+function housePage(){
+ const wear=['Wardrobe','Outfits'].includes(homeTab);
+ const tabs=activityLocalTabs(houseTabs,wear?'Wardrobe':homeTab,k=>"hubGo('"+k+"')",'Home sections');
+ let body='';
+ if(homeTab==='Overview')body=houseOverview();
+ else if(homeTab==='Rooms'&&!roomFilter)body=houseRoomGrid();
+ else if(['Rooms','Home','Maintenance'].includes(homeTab)){
+  const rows=hubList('Home').filter(x=>homeTab==='Rooms'?houseRoom(x)===roomFilter:houseMaintenance(x)===(homeTab==='Maintenance')).sort((a,b)=>Number(!!b.star)-Number(!!a.star)||(a.date||'9999').localeCompare(b.date||'9999'));
+  const title=homeTab==='Rooms'?roomFilter:homeTab==='Home'?'Renovations':'Maintenance';
+  body=(roomFilter?hubBtn('All rooms',"hubGo('Rooms')"):'')+houseStats(rows)+lifePanel(title,'Project costs are separate from bank transactions.',
+   rows.length?'<div class="hub-cards">'+rows.map(hubCard).join('')+'</div>':'<p class="empty">Add a job to track its date, costs and details.</p>',button('New entry','houseNew()'));
+ }else body=(wear?activityLocalTabs([['Wardrobe','Clothes'],['Outfits','Outfits']],homeTab,k=>"hubGo('"+k+"')",'Wardrobe sections'):'')+hubCollection(homeTab);
+ return heading('Home','Rooms, projects and household essentials.',hubUndoButton())+tabs+'<div class="hub-content">'+body+'</div>';
 }
 function hubAttention(){
  const now=dbDate(),soon=add(now,3),rows=organiser.filter(x=>x.status!=='Completed'&&(x.kind==='Inventory'&&(x.qty<=x.min||x.date&&x.date<=soon)||x.date&&(hubDue(x,now,now).length||x.kind==='Home'&&x.date<now)));
@@ -273,11 +338,11 @@ function hubAttention(){
 }
 function hubNotices(){
  const rows=hubAttention();
- return rows.length?lifePanel('Life reminders','Due dates, low stock, expiry dates and renewals','<div class="quickchoices">'+rows.map(x=>overviewLink('calendar',x.label,x.detail,x.action)).join('')+'</div>'):'';
+ return rows.length?lifePanel('Household & calendar reminders','Due dates, low stock, expiry dates and renewals','<div class="quickchoices">'+rows.map(x=>overviewLink('calendar',x.label,x.detail,x.action)).join('')+'</div>'):'';
 }
 function hubToday(){
  const count=hubAttention().length;
- return '<div class="inline hub-short">'+(hubMode()!=='Normal'?hubBtn(hubMode()+' · alerts paused',"hubGo('Options')"):'')+hubBtn('Calendar',"hubGo('Calendar')")+hubBtn('Insights',"hubGo('Insights')")+hubBtn('Search',"hubGo('Search')")+(count?hubBtn(count+' Life reminders',"go('notifications')"):'')+'</div>';
+ return '<div class="inline hub-short">'+(hubMode()!=='Normal'?hubBtn(hubMode()+' · alerts paused',"hubGo('Options')"):'')+hubBtn('Calendar',"hubGo('Calendar')")+hubBtn('Insights',"hubGo('Insights')")+hubBtn('Search',"hubGo('Search')")+(count?hubBtn(count+' reminders',"go('notifications')"):'')+'</div>';
 }
 function hubMode(){
  const p=hubPrefs();return p.until>=dbDate()&&['Holiday','Sick day'].includes(p.mode)?p.mode:'Normal'
@@ -361,4 +426,32 @@ function hubSuggestions(){
  const budget=life.budgets.find(b=>lifeSum(life.transactions.filter(t=>t.kind==='expense'&&t.date>=lifeMonthStart(now)&&t.date<=now&&t.category===b.category),t=>t.amount)>b.amount);
  if(budget)rows.push(overviewLink('wallet','Review spending',budget.category+' is over its monthly limit',"selected=dbDate();financeTab='budgets';go('finance')"));
  return rows.length?lifePanel('Suggested next steps','Based on this week’s plans and this month’s records.','<div class="quickchoices">'+rows.join('')+'</div>'):'';
+}
+
+function houseLinkField(id,value){
+ const jobs=hubList('Home');
+ if(!jobs.length&&!value)return '';
+ const options=[['','No linked project'],...jobs.map(x=>[x.id,houseRoom(x)+' · '+x.name])];
+ if(value&&!hubFind(value))options.push([value,'Unavailable project']);
+ return lfSelect(id,'Home project (optional)',options,value||'');
+}
+function houseSupply(id){
+ if(!hubFind(id))return;
+ hubEdit('Inventory');$('hubProject').value=id;
+}
+function houseLinks(id){
+ const job=hubFind(id);if(!job)return;
+ const items=hubList('Inventory').filter(x=>x.projectId===id);
+ const charges=life.transactions.filter(t=>t.projectId===id&&t.kind==='expense');
+ const total=hubTotal(charges,'amount');
+ modalFrame(esc(job.name),
+ '<p class="small">'+esc(houseRoom(job))+' · '+esc(job.status||'Planned')+'</p>'+
+ '<h3>Costs</h3><p>'+money(job.estimate||0)+' estimated · '+money(total)+' linked expenses</p>'+
+ '<p class="small">Linked expenses are shown separately from the actual cost entered on the job.</p>'+
+ '<div class="inline">'+hubBtn('Record expense','hubExpense('+id+')')+hubBtn('Monthly budgets',"closeModal();financeTab='budgets';go('finance')")+'</div>'+
+ '<div class="quickchoices">'+charges.map(t=>overviewLink('wallet',t.description,hubLabel(t.date)+' · '+money(t.amount),'finTransaction('+t.id+')')).join('')+'</div>'+
+ '<h3>Supplies</h3><div class="quickchoices">'+items.map(x=>overviewLink('book',x.name,x.qty+' '+x.unit+(x.qty<=x.min?' · Low stock':''),"hubEdit('Inventory',"+x.id+")")).join('')+'</div>'+
+ '<div class="inline">'+hubBtn('Add supply','houseSupply('+id+')')+hubBtn('Inventory',"closeModal();hubGo('Inventory')")+'</div>'+
+ '<h3>Planning & progress</h3><div class="inline">'+(job.date?hubBtn(hubLabel(job.date),'closeModal();houseDate('+id+')'):hubBtn('Set date',"hubEdit('Home',"+id+")"))+
+ hubBtn('Insights',"closeModal();go('insights')")+'</div>');
 }
