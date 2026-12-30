@@ -6,7 +6,11 @@ async function openFixture(options) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return {
     url: 'http://127.0.0.1:' + server.address().port,
-    close: () => new Promise(resolve => server.close(resolve))
+    close: () => new Promise(resolve => {
+      // A service worker or reconnected browser can still hold a fixture socket open.
+      server.close(resolve);
+      server.closeAllConnections();
+    })
   };
 }
 
@@ -126,6 +130,8 @@ test('two clients preserve independent edits after an offline conflict', async (
     });
     const second = await other.newPage();
     await signIn(second, fixture.url);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await expect.poll(() => second.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     await context.setOffline(true);
     await page.evaluate(() => {
       suggestions[0].text = 'Offline edit';
