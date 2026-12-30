@@ -23,7 +23,7 @@ function alertMissed(row,date,now){return row.date<date||row.date===date&&minute
 function alertBills(date){return finOccurrences(date,date).filter(x=>!x.paid)}
 function alertCount(){
  const date=dbDate(),now=alertNow();
- return alertEntries(date).filter(r=>alertMissed(r,date,now)).length+alertBills(date).length;
+ return alertEntries(date).filter(r=>alertMissed(r,date,now)).length+alertBills(date).length+hubAttention().length;
 }
 function alertBadge(){
  const n=alertCount();
@@ -64,16 +64,16 @@ function notificationsPage(){
  alertList=[];
  const bills=alertBills(date);
  return heading('Notifications',titleDate(date),button('Today',"selected=dbDate();go('today')",'calendar','secondary'))+
- '<div class="stack">'+alertPanel('Past due','Unfinished plans from today',missed)+
+ '<div class="stack">'+hubNotices()+alertPanel('Past due','Unfinished plans from today',missed)+
  (bills.length?lifePanel('Due today','Bills and income waiting to be recorded',finDueRows(date,date)):'')+
  alertPanel('Still to do','Today’s remaining plans',upcoming)+
- (!rows.length&&!bills.length?lifePanel('All clear','No outstanding plans or payments today.',''):'')+
+ (!rows.length&&!bills.length&&!hubAttention().length?lifePanel('All clear','No outstanding plans or payments today.',''):'')+
  alertPanel('Earlier goals','Unfinished standalone goals from the past seven days',older)+
  lifePanel('Device reminders','While PeshPlan is running, get a briefing at 08:00 and alerts five minutes before and at each timed plan. Alerts may pause when the app is closed or asleep. Times follow this device.', '<div id="alertSettings">'+alertControls()+'</div>')+'</div>';
 }
 function alertFree(date,row){
  const d=alertDay(date);
- return [...d.goals.map(g=>({kind:'goal',id:g.id,time:g.time,mins:g.plannedMins})),...d.items.map(r=>({...r,kind:'activity'})),...sharedMealPlans(date,date).map(p=>({...p,kind:'meal'}))]
+ return [...organiser.filter(x=>x.time&&hubDue(x,date,date).length),...d.goals.map(g=>({kind:'goal',id:g.id,time:g.time,mins:g.plannedMins})),...d.items.map(r=>({...r,kind:'activity'})),...sharedMealPlans(date,date).map(p=>({...p,kind:'meal'}))]
  .filter(x=>!(date===row.date&&x.kind===row.kind&&x.id===row.id)&&minuteOf(x.time)!=null);
 }
 function alertDuration(n){return Math.max(1,Number(n)||30)}
@@ -136,6 +136,7 @@ function alertEvents(date,now){
  if(now===480)out.push({key:date+'-brief',body:'Your morning briefing is ready.'});
  for(const offset of [0,5]){
   const target=now+offset,dayKey=target>=1440?add(date,1):date,time=minuteClock(target%1440);
+  for(const item of organiser)if(item.time===time&&hubDue(item,dayKey,dayKey).length)out.push({key:[dayKey,'event',item.id,time,offset].join('-'),body:offset?'An event starts in five minutes.':'An event starts now.'});
   for(const row of alertEntries(dayKey))if(row.time===time)out.push({key:[dayKey,row.kind,row.id,time,offset].join('-'),body:offset?'A plan starts in five minutes.':'A plan starts now.'});
  }
  return out;

@@ -63,16 +63,18 @@ function finGoalPlan(g){
  if(!remaining)return 'Target reached';
  return g.monthlyContribution>0?'Planned '+money(Math.min(remaining,g.monthlyContribution))+' per month':'';
 }
-function finForecast(now=dbDate(),includeBudgets=false){
+function finForecast(now=dbDate(),includeBudgets=false,spendUntil=null){
  const opening=finForecastOpening(now),rows=[],types=new Map(life.accounts.map(a=>[String(a.id),a.type]));
  const type=id=>types.get(String(id)),isSaving=id=>type(id)==='savings',isLiquid=id=>!!type(id)&&type(id)!=='debt';
  const savedTransfer=t=>t.kind!=='transfer'?0:(isSaving(t.to)&&isLiquid(t.account)&&!isSaving(t.account)?t.amount:0)-(isSaving(t.account)&&isLiquid(t.to)&&!isSaving(t.to)?t.amount:0);
  const savingsGoals=life.moneyGoals.filter(g=>g.kind==='saving'&&Number(g.monthlyContribution)>0).map(g=>({monthly:Math.max(0,Math.round(Number(g.monthlyContribution))),remaining:Math.max(0,Math.round((Number(g.target)||0)-(Number(g.progress)||0)))}));
  let cash=opening.cash,saved=opening.saved,reserved=0;
  for(let i=0;i<12;i++){
-  const start=i===0?now:lifeMonthAdd(now,i),end=lifeMonthEnd(start);
+  const start=i===0?now:lifeMonthAdd(now,i);
+  if(spendUntil&&start>spendUntil)break;
+  const end=spendUntil&&spendUntil<lifeMonthEnd(start)?spendUntil:lifeMonthEnd(start);
   const rs=finOccurrences(start,end).filter(x=>!x.paid),future=life.transactions.filter(t=>t.date>now&&t.date>=start&&t.date<=end);
-  const flows=[...rs.map(x=>x.b),...future];
+  const flows=[...rs.map(x=>x.b),...future].filter(t=>!spendUntil||t.kind!=='income');
   const income=lifeSum(flows.filter(t=>t.kind==='income'),t=>t.amount),expense=lifeSum(flows.filter(t=>t.kind==='expense'),t=>t.amount);
   const transferCash=lifeSum(future.filter(t=>t.kind==='transfer'),t=>(isLiquid(t.to)?t.amount:0)-(isLiquid(t.account)?t.amount:0));
   const budget=includeBudgets?finBudgetRemainder(start,end,rs):0;
@@ -366,7 +368,7 @@ function finDashboard(start,end,actual,cash,owed){
  const budgets=lifePanel('Budget pulse','Actual spending against your monthly limits',life.budgets.length?'<div class="fin-budget-list">'+life.budgets.map(b=>{const v=lifeSum(actual.rows.filter(t=>t.kind==='expense'&&t.category===b.category),t=>t.amount),pct=b.amount>0?Math.round(100*v/b.amount):0;return '<div class="fin-budget-tile"><div class="fin-budget-dial" style="--dial-color:'+(pct>=100?'#c57969':pct>=80?'#c5a05e':'#6d9f82')+';--dial-fill:'+finVisualPct(v,b.amount)+'%"><span>'+pct+'%</span></div><div><b>'+esc(b.category)+'</b><small>'+money(v)+' of '+money(b.amount)+' · '+money(Math.abs(b.amount-v))+(v>b.amount?' over budget':' left')+'</small></div></div>'}).join('')+'</div>':'<p class="empty">Set budgets to see your progress.</p>',button('Budgets',"financeTab='budgets';render()",'','secondary'));
  const goals=lifePanel('Savings journey','Your targets and recorded progress',life.moneyGoals.length?'<div class="fin-goals">'+life.moneyGoals.map(g=>'<div class="fin-goal-tile"><b>'+esc(g.name)+'</b><strong>'+money(g.progress)+'</strong><small>of '+money(g.target)+'</small>'+lifeBar(g.progress,g.target)+'<small>'+(finGoalPlan(g)?finGoalPlan(g)+' · ':'')+money(Math.max(0,g.target-g.progress))+' remaining</small></div>').join('')+'</div>':'<p class="empty">Add a savings or debt repayment goal.</p>',button('Goals',"financeTab='goals';render()",'','secondary'));
  const accounts=lifePanel('Accounts','Latest tracked balances',life.accounts.map(a=>'<div class="metricline"><span>'+esc(a.name)+'</span><b>'+money(finAccountBalance(a,dbDate()))+'</b></div>').join('')||'<p class="empty">Add an account to see balances.</p>',button('Accounts',"financeTab='accounts';render()",'','secondary'));
- return '<div class="finance-dashboard"><div class="fin-hero-grid">'+position+movement+'</div>'+upcoming+'<div class="fin-dashboard-grid"><div class="stack">'+spending+lifePanel('Food costs','Meal consumption estimates are separate from cash spending.',finFoodSummary(start,end))+'</div><div class="stack">'+budgets+accounts+'</div></div>'+goals+'</div>';
+ return '<div class="finance-dashboard"><div class="fin-hero-grid">'+position+movement+'</div>'+hubSpend()+upcoming+'<div class="fin-dashboard-grid"><div class="stack">'+spending+lifePanel('Food costs','Meal consumption estimates are separate from cash spending.',finFoodSummary(start,end))+'</div><div class="stack">'+budgets+accounts+'</div></div>'+goals+'</div>';
 }
 
 

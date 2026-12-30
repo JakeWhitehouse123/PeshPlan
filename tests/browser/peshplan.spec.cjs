@@ -384,3 +384,53 @@ test('reminders respect opt-in, avoid duplicates, handle midnight and skip compl
     expect(result).toEqual([0,['A plan starts in five minutes.','A plan starts now.'],0,1,'Your morning briefing is ready.']);
   } finally {await fixture.close()}
 });
+
+test('Life connects home, stock, outfits, notifications and finance without auto spending',async({page,browser})=>{
+ const fixture=await openFixture(),other=await browser.newContext();
+ const click=name=>page.getByRole('button',{name,exact:true}).filter({visible:true}).first().click();
+ const tab=name=>page.locator('[aria-label="Life sections"]').getByText(name,{exact:true}).click();
+ const save=()=>page.locator('#modal').getByText('Save',{exact:true}).click();
+ async function entry(k,name){await tab(k);await click('New entry');await page.fill('#hubName',name)}
+ try{
+  await signIn(page,fixture.url);
+  await page.locator('.hub-short').getByText('Calendar').click();
+  await click('New event');
+  await page.fill('#hubName','Review day');
+  await page.fill('#hubtime','10:00');
+  await save();
+  await expect(page.locator('.hub-event').first()).toBeVisible();
+  await entry('Home','Shelves');
+  await page.fill('#hubroom','Study');
+  await page.fill('#hubcost','42');
+  await save();
+  await click('Record expense');
+  await expect(page.locator('#ftAmount')).toHaveValue('42');
+  await click('Close');
+  await entry('Inventory','Kitchen rolls');
+  await page.fill('#hubqty','0');
+  await save();
+  await click('Add to shopping list');
+  await expect(page.locator('#shName')).toHaveValue('Kitchen rolls');
+  await save();
+  await entry('Wardrobe','Shirt');
+  await page.fill('#hubcost','20');
+  await save();
+  await entry('Outfits','Casual');
+  await page.check('[name=piece]');
+  await save();
+  await click('Worn today');
+  await tab('Wardrobe');
+  await expect(page.locator('.hub-card')).toContainText('£20.00 per wear');
+  await click('Undo last Life change');
+  await expect(page.locator('.hub-card')).toContainText('0 wears');
+  await tab('Insights');
+  await expect(page.locator('#hubPay')).toBeVisible();
+  await page.evaluate(()=>dbSync());
+  await expect.poll(()=>page.evaluate(()=>equal(dbSnapshot(),dbBase))).toBe(true);
+  const second=await other.newPage();
+  await signIn(second,fixture.url);
+  expect(await second.evaluate(()=>[organiser.length,life.shoppingChecks.length,life.transactions.length])).toEqual([5,1,0]);
+  await second.getByRole('button',{name:'Notifications',exact:true}).click();
+  await expect(second.locator('main')).toContainText('Kitchen rolls');
+ } finally{await other.close();await fixture.close()}
+});

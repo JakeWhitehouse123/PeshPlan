@@ -20,7 +20,7 @@ test('all active and historical scripts parse and the PWA references existing as
       if (!/\bsrc\s*=/i.test(attrs)) new vm.Script(source, { filename: file });
     }
   }
-  for (const file of ['life-sync.js', 'life-finance.js', 'life-nutrition.js', 'life-assistant.js', 'life-reminders.js', 'sw.js']) {
+  for (const file of ['life-sync.js', 'life-finance.js', 'life-nutrition.js', 'life-assistant.js', 'life-reminders.js', 'life-hub.js', 'sw.js']) {
     new vm.Script(read(file), { filename: file });
   }
   const shell = vm.runInNewContext(read('sw.js').match(/const shell=(\[[^\]]+\])/)[1]);
@@ -155,4 +155,18 @@ test('cash forecast credits active goals and only reserves unused category limit
     });
   `);
   assert.deepEqual(results, [[9300, 0, 1200, 7800], [9000, 300, 1200, 7500]]);
+});
+
+test('spend estimate stops before payday, reserves both monthly budgets and excludes future income',()=>{
+ const ctx=calculations();
+ vm.runInContext(read('life-hub.js'),ctx);
+ assert.deepEqual(evaluate(ctx,`
+ life.accounts.push({id:1,type:'current',opening:10000,start:'2028-01-01'},{id:2,type:'savings',opening:5000,start:'2028-01-01'});
+ life.budgets.push({category:'Food',amount:1000});
+ life.moneyGoals.push({kind:'saving',monthlyContribution:500,target:3000,progress:0});
+ life.recurring.push({id:4,kind:'expense',frequency:'once',amount:500,start:'2028-02-01',category:'Food'},
+ {id:5,kind:'expense',frequency:'once',amount:900,start:'2028-02-03'});
+ life.transactions.push({kind:'income',account:1,date:'2028-02-02',amount:10000},{kind:'expense',account:1,date:'2028-01-20',amount:250,category:'Food'});
+ hubCash('2028-01-30','2028-02-03')
+ `),{opening:9750,left:7000,daysLeft:4,daily:1750,budget:1250,saved:1000});
 });
