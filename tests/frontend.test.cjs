@@ -20,7 +20,7 @@ test('all active and historical scripts parse and the PWA references existing as
       if (!/\bsrc\s*=/i.test(attrs)) new vm.Script(source, { filename: file });
     }
   }
-  for (const file of ['life-sync.js', 'life-finance.js', 'life-nutrition.js', 'life-assistant.js', 'sw.js']) {
+  for (const file of ['life-sync.js', 'life-finance.js', 'life-nutrition.js', 'life-assistant.js', 'life-reminders.js', 'sw.js']) {
     new vm.Script(read(file), { filename: file });
   }
   const shell = vm.runInNewContext(read('sw.js').match(/const shell=(\[[^\]]+\])/)[1]);

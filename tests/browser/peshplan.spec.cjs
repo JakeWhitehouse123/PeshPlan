@@ -6,7 +6,11 @@ async function openFixture(options) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return {
     url: 'http://127.0.0.1:' + server.address().port,
-    close: () => new Promise(resolve => server.close(resolve))
+    close: () => new Promise(resolve => {
+      // A service worker or reconnected browser can still hold a fixture socket open.
+      server.close(resolve);
+      server.closeAllConnections();
+    })
   };
 }
 
@@ -126,6 +130,8 @@ test('two clients preserve independent edits after an offline conflict', async (
     });
     const second = await other.newPage();
     await signIn(second, fixture.url);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await expect.poll(() => second.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     await context.setOffline(true);
     await page.evaluate(() => {
       suggestions[0].text = 'Offline edit';
@@ -328,4 +334,53 @@ test('day shortcuts keep the chosen date and weekly review crosses month boundar
   } finally {
     await fixture.close();
   }
+});
+
+test('notifications move one routine occurrence, preserve its template and reject overlaps', async ({page})=>{
+  const fixture=await openFixture();
+  try {
+    await signIn(page,fixture.url);
+    await page.evaluate(()=>{
+      alertNow=()=>540;
+      selected=dbDate();
+      routines.push({name:'Daily test',id:912,start:selected,items:[{id:913,link:firstPlanLink(),time:'08:00',weekdays:[0,1,2,3,4,5,6]}]});
+      day().goals.push({id:914,name:'Occupied',time:'09:15',plannedMins:45,done:false});
+      render();
+    });
+    await expect(page.locator('#briefing')).toContainText('Good morning');
+    await page.getByRole('button',{name:'Notifications',exact:true}).click();
+    await page.locator('.alert-row').filter({hasText:'08:00'}).getByText('Reschedule').click();
+    await expect(page.locator('#moveTime')).toHaveValue('10:00');
+    await page.locator('#moveTime').fill('09:30');
+    await page.getByText('Save new time').click();
+    await expect(page.locator('#moveHint')).toContainText('overlaps');
+    await page.locator('#moveTime').fill('10:30');
+    await page.getByText('Save new time').click();
+    await expect(page.locator('#briefing')).toBeVisible();
+    expect(await page.evaluate(()=>[alertEntries(dbDate()).map(x=>x.time),alertEntries(add(dbDate(),1)).map(x=>x.time),routines.at(-1).items[0].time])).toEqual([['09:15','10:30'],['08:00'],'08:00']);
+  } finally {await fixture.close()}
+});
+
+test('reminders respect opt-in, avoid duplicates, handle midnight and skip completed goals',async({page})=>{
+  const fixture=await openFixture();
+  try {
+    await signIn(page,fixture.url);
+    const result=await page.evaluate(async()=>{
+      const date=dbDate(),sent=[];
+      Object.defineProperty(window,'Notification',{configurable:true,value:{permission:'granted'}});
+      navigator.serviceWorker.getRegistration=async()=>({active:true,showNotification:async(title,opts)=>sent.push(opts.body)});
+      alertNow=()=>600;
+      dailyFor(date).goals.push({id:123,name:'Private example',time:'10:05',done:false});
+      dailyFor(add(date,1)).goals.push({id:124,name:'Tomorrow',time:'00:03',done:false});
+      await alertTick();
+      const before=sent.length;
+      localStorage.setItem(alertPref,'true');
+      await alertTick();await alertTick();
+      alertNow=()=>605;
+      await alertTick();
+      dailyFor(date).goals.find(g=>g.id===123).manualDone=true;
+      return [before,sent,alertEvents(date,605).length,alertEvents(date,1438).length,alertEvents(date,480)[0].body];
+    });
+    expect(result).toEqual([0,['A plan starts in five minutes.','A plan starts now.'],0,1,'Your morning briefing is ready.']);
+  } finally {await fixture.close()}
 });
