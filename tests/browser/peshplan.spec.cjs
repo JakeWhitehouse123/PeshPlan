@@ -434,3 +434,27 @@ test('Life connects home, stock, outfits, notifications and finance without auto
   await expect(second.locator('main')).toContainText('Kitchen rolls');
  } finally{await other.close();await fixture.close()}
 });
+
+test('Life options change the dashboard, export calendar events and pause reminders locally',async({page})=>{
+ const fixture=await openFixture();
+ try{
+  await signIn(page,fixture.url);
+  await page.evaluate(()=>{
+   organiser.push({id:1001,name:'Test calendar',kind:'Calendar',repeat:'Weekly',date:dbDate(),time:'11:00'});
+   hubGo('Options');
+  });
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Calendar file'}).click();
+  expect((await download).suggestedFilename()).toBe('PeshPlan-events.ics');
+  await page.selectOption('#hubMode','Holiday');
+  await page.uncheck('#showHub3');
+  await page.getByRole('button',{name:'Save preferences'}).click();
+  await page.evaluate(()=>go('today'));
+  await expect(page.locator('.day-links')).not.toContainText('Journal');
+  await expect(page.locator('.hub-short')).toContainText('Holiday');
+  expect(await page.evaluate(()=>[organiser.length,hubMode(),alertEvents(dbDate(),655).length])).toEqual([1,'Holiday',1]);
+  await page.getByRole('button',{name:'Quick add',exact:true}).click();
+  await page.getByText('Voice note',{exact:true}).click();
+  await expect(page.locator('#journal-note')).toBeVisible();
+ }finally{await fixture.close()}
+});

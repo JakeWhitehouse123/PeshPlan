@@ -41,7 +41,9 @@ function briefing(date,rows,bills,now){
  if(bills.length)summary.push(bills.length+' scheduled payments to review');
  return '<button class="alert-brief" onclick="go(\'notifications\')">'+ic('calendar')+'<span><b>'+greeting+'</b><small>'+esc(summary.join(' · '))+'</small></span>'+ic('right')+'</button>';
 }
-function dailyBriefing(){const date=dbDate();return selected===date?briefing(date,alertEntries(date),alertBills(date),alertNow()):''}
+function dailyBriefing(){const date=dbDate();if(selected!==date)return '';
+ const events=organiser.filter(x=>x.kind==='Calendar'&&hubDue(x,date,date).length);
+ return briefing(date,[...alertEntries(date),...events].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')),alertBills(date),alertNow())}
 function showAlertDay(i){
  const r=alertList[i];if(!r)return;
  selected=r.date;
@@ -144,7 +146,7 @@ function alertEvents(date,now){
 async function alertTick(){
  if(!dbReady||$('app').hidden||alertBusy)return;
  const badge=$('alertBadge');if(badge)badge.innerHTML=alertBadge();
- if(!alertEnabled()||!navigator.serviceWorker)return;
+ if(hubMode()!=='Normal'||!alertEnabled()||!navigator.serviceWorker)return;
  alertBusy=true;
  try{
   const date=dbDate(),now=alertNow(),events=alertEvents(date,now);
