@@ -13,6 +13,8 @@ function hubCommit(next){
 }
 function hubBack(){
  if(!hubUndo||!equal(hubUndo.after,organiser))return toast('Records changed. Refresh before editing.');
+ const removed=organiser.filter(x=>x.kind==='Home'&&!hubUndo.before.some(y=>y.id===x.id));
+ if(removed.some(job=>life.transactions.some(t=>t.projectId===job.id)))return toast('Unlink the related transactions before undoing this project.');
  organiser=hubUndo.before;hubUndo=null;render();toast('Change undone');
 }
 function hubPut(x){hubCommit([...organiser.filter(a=>a.id!==x.id),x])}
@@ -66,6 +68,8 @@ function hubSave(kind,id){
  }
  if(kind==='Calendar'&&x.status==='Completed'&&x.date!==old?.date)delete x.status;
  if(x.repeat&&x.repeat!=='Once'&&!x.date)return toast('Set a start date for repeat reminders.');
+ if(kind==='Home'&&page==='home'&&['Home','Maintenance'].includes(homeTab))homeTab=houseMaintenance(x)?'Maintenance':'Home';
+ if(kind==='Home'&&page==='home'&&homeTab==='Rooms'&&roomFilter)roomFilter=houseRoom(x);
  if(x.kind==='Inventory'){if(x.qty<0)return;x.projectId=Number($('hubProject')?.value)||null}
  if(kind==='Calendar'&&page==='calendar'){selected=x.date;hubFilter='All'}
  hubPut(x);
@@ -320,7 +324,7 @@ function housePage(){
  if(homeTab==='Overview')body=houseOverview();
  else if(homeTab==='Rooms'&&!roomFilter)body=houseRoomGrid();
  else if(['Rooms','Home','Maintenance'].includes(homeTab)){
-  const rows=hubList('Home').filter(x=>homeTab==='Rooms'?houseRoom(x)===roomFilter:houseMaintenance(x)===(homeTab==='Maintenance'));
+  const rows=hubList('Home').filter(x=>homeTab==='Rooms'?houseRoom(x)===roomFilter:houseMaintenance(x)===(homeTab==='Maintenance')).sort((a,b)=>Number(!!b.star)-Number(!!a.star)||(a.date||'9999').localeCompare(b.date||'9999'));
   const title=homeTab==='Rooms'?roomFilter:homeTab==='Home'?'Renovations':'Maintenance';
   body=(roomFilter?hubBtn('All rooms',"hubGo('Rooms')"):'')+houseStats(rows)+lifePanel(title,'Project costs are separate from bank transactions.',
    rows.length?'<div class="hub-cards">'+rows.map(hubCard).join('')+'</div>':'<p class="empty">Add a job to track its date, costs and details.</p>',button('New entry','houseNew()'));

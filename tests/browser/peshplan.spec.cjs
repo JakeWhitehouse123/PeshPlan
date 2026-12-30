@@ -569,3 +569,21 @@ test('section navigation keeps calendar, home, finance, settings and insights co
   await expect(page.locator('#hubMode')).toBeVisible();
  }finally{await fixture.close()}
 });
+
+test('undo preserves a project with an attached expense and old recurring jobs stay accessible',async({page})=>{
+ const fixture=await openFixture();
+ try{
+  await signIn(page,fixture.url);
+  await page.evaluate(()=>{
+   organiser.push({id:42,name:'Recurring service',kind:'Home',repeat:'Yearly',date:dbDate()});
+   hubGo('Maintenance');
+  });
+  await expect(page.locator('.hub-card')).toContainText('Recurring service');
+  await page.evaluate(()=>{
+   hubPut({id:43,kind:'Home',name:'New project',type:'Renovation'});
+   life.transactions.push({id:44,projectId:43,kind:'expense',amount:500,date:dbDate(),description:'Materials'});
+   hubBack();
+  });
+  expect(await page.evaluate(()=>[hubFind(43)?.name,life.transactions[0].projectId])).toEqual(['New project',43]);
+ }finally{await fixture.close()}
+});

@@ -1360,7 +1360,7 @@ homeC=homeB;homeD=homeB;
 </script><script src="./life-finance.js?v=28"></script><script src="./life-nutrition.js?v=24"></script><script src="./life-assistant.js?v=21"></script><script src="./life-reminders.js?v=2"></script><script src="./life-hub.js?v=3"></script><script>
 function lifeCloud(row){const d=row?.payload?.daybook;if(d==null)return d;const v=row.payload.lifePlanning;if(v!=null&&(typeof v!=='object'||Array.isArray(v)||lifeKeys.some(k=>v[k]!==undefined&&!Array.isArray(v[k]))))throw Error('Finance and recipe data format not recognised');if(row.payload.organiser!=null&&!Array.isArray(row.payload.organiser))throw Error('Life data format not recognised');return {...d,organiser:row.payload.organiser||[],lifePlanning:lifeNormalize(v)}}
 
-/* Unified three-pillar navigation; old modules remain available. */
+/* Primary sections and workspace navigation. */
 icons.wallet='<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-6 5h3"/>';
 const lifeActivityPages=['activities','library','fitness','nutrition','focus','log'];
 const lifePlanningPages=['planning','calendar','journal'];
