@@ -8,7 +8,7 @@ const token = 'local-fixture-token';
 const served = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ...['index.html', 'daybook-v4.html', 'legacy-v19.html'].map(name => ['/' + name, [name, 'text/html; charset=utf-8']]),
-  ...['life-sync.js', 'life-finance.js', 'life-nutrition.js', 'life-assistant.js', 'life-reminders.js', 'sw.js'].map(name => ['/' + name, [name, 'text/javascript; charset=utf-8']]),
+  ...['life-sync.js', 'life-finance.js', 'life-nutrition.js', 'life-assistant.js', 'life-reminders.js', 'life-hub.js', 'sw.js'].map(name => ['/' + name, [name, 'text/javascript; charset=utf-8']]),
   ...['cat-icon-192.webp', 'cat-icon-512.webp'].map(name => ['/' + name, [name, 'image/webp']]),
   ['/manifest.json', ['manifest.json', 'application/manifest+json']]
 ]);
