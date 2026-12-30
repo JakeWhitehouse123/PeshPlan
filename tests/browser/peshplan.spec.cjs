@@ -385,10 +385,24 @@ test('reminders respect opt-in, avoid duplicates, handle midnight and skip compl
   } finally {await fixture.close()}
 });
 
-test('Life connects home, stock, outfits, notifications and finance without auto spending',async({page,browser})=>{
+async function openSection(page,label){
+ const rail=page.locator('.section-rail');
+ if(await rail.isVisible())return rail.getByRole('button',{name:label,exact:true}).click();
+ const dock=page.locator('#mobileNavDock');
+ const name=({'Health & Activities':'Health','Planning':'Plan'})[label]||label;
+ if(['Today','Plan','Health','Finance'].includes(name))return dock.getByRole('button',{name,exact:true}).click();
+ await dock.getByRole('button',{name:'More'}).click();
+ await page.locator('main .tile').getByText(label,{exact:true}).click();
+}
+test('Home connects projects, stock, outfits, notifications and finance without auto spending',async({page,browser})=>{
  const fixture=await openFixture(),other=await browser.newContext();
  const click=name=>page.getByRole('button',{name,exact:true}).filter({visible:true}).first().click();
- const tab=name=>page.locator('[aria-label="Life sections"]').getByText(name,{exact:true}).click();
+ const tab=async name=>{
+   if(name==='Insights')return openSection(page,'Insights');
+   if(name==='Home')await openSection(page,'Home');
+   const group=name==='Outfits'?'Wardrobe sections':'Home sections';
+   await page.locator('[aria-label="'+group+'"]').getByText(name==='Home'?'Renovations':name,{exact:true}).click();
+ };
  const save=()=>page.locator('#modal').getByText('Save',{exact:true}).click();
  async function entry(k,name){await tab(k);await click('New entry');await page.fill('#hubName',name)}
  try{
@@ -421,7 +435,7 @@ test('Life connects home, stock, outfits, notifications and finance without auto
   await click('Worn today');
   await tab('Wardrobe');
   await expect(page.locator('.hub-card')).toContainText('£20.00 per wear');
-  await click('Undo last Life change');
+  await click('Undo last change');
   await expect(page.locator('.hub-card')).toContainText('0 wears');
   await tab('Insights');
   await expect(page.locator('#hubPay')).toBeVisible();
@@ -435,7 +449,7 @@ test('Life connects home, stock, outfits, notifications and finance without auto
  } finally{await other.close();await fixture.close()}
 });
 
-test('Life options change the dashboard, export calendar events and pause reminders locally',async({page})=>{
+test('Settings options change the dashboard, export calendar events and pause reminders locally',async({page})=>{
  const fixture=await openFixture();
  try{
   await signIn(page,fixture.url);
@@ -459,7 +473,7 @@ test('Life options change the dashboard, export calendar events and pause remind
  }finally{await fixture.close()}
 });
 
-test('busy Life dates keep each entry separate and views fit the viewport',async({page})=>{
+test('busy Planning dates keep each entry separate and views fit the viewport',async({page})=>{
  const fixture=await openFixture();
  try{
   await signIn(page,fixture.url);
@@ -493,7 +507,65 @@ test('busy Life dates keep each entry separate and views fit the viewport',async
   await view('Year');
   await expect(page.locator('.hub-year button')).toHaveCount(12);
   await fits();
-  await page.locator('.hub-tabs').getByText('Home',{exact:true}).click();
+  await openSection(page,'Home');
   await fits();
+ }finally{await fixture.close()}
+});
+
+test('section navigation keeps calendar, home, finance, settings and insights connected',async({page})=>{
+ const fixture=await openFixture();
+ const main=page.locator('main');
+ const click=name=>main.getByRole('button',{name,exact:true}).first().click();
+ const modal=page.locator('#modal');
+ const save=()=>modal.getByRole('button',{name:'Save',exact:true}).click();
+ try{
+  await signIn(page,fixture.url);
+  if(await page.locator('.section-rail').isVisible()){
+   await page.getByRole('button',{name:'Collapse sidebar'}).click();
+   await expect(page.getByRole('button',{name:'Expand sidebar'})).toBeVisible();
+   await page.getByRole('button',{name:'Expand sidebar'}).click();
+  }else await expect(page.locator('#mobileNavDock button')).toHaveText(['Today','Plan','Health','Finance','More']);
+  await openSection(page,'Planning');
+  await click('Journal');
+  await click('Calendar');
+  await expect(main.locator('.hub-agenda')).toBeVisible();
+  await openSection(page,'Health & Activities');
+  await click('Nutrition');
+  await expect.poll(()=>page.evaluate(()=>page)).toBe('nutrition');
+  await openSection(page,'Home');
+  await click('New project');
+  await page.fill('#hubName','Install test shelves');
+  await page.fill('#hubroom','Study');
+  await page.fill('#hubdate','2028-03-01');
+  await page.fill('#hubestimate','125');
+  await save();
+  await main.locator('.house-rooms button').first().click();
+  await click('Project links');
+  await modal.getByText('Add supply').click();
+  await page.fill('#hubName','Brackets');
+  await save();
+  await click('Project links');
+  await expect(modal).toContainText('Brackets');
+  await modal.getByText('Record expense').click();
+  await page.fill('#ftAmount','25');
+  await save();
+  await click('Project links');
+  await expect(modal).toContainText('£25.00 linked expenses');
+  await modal.getByText('1 Mar 2028').click();
+  await expect(main.locator('.hub-agenda')).toContainText('Install test shelves');
+  await openSection(page,'Finance');
+  await click('Wishlist');
+  await click('New entry');
+  await page.fill('#hubName','Replacement lamp');
+  await save();
+  await openSection(page,'Search');
+  await page.fill('#hubQuery','lamp');
+  await expect(main.locator('#hubResults')).toContainText('Replacement lamp');
+  await openSection(page,'Insights');
+  await click('Reports');
+  await expect.poll(()=>page.evaluate(()=>page)).toBe('reports');
+  await openSection(page,'Settings');
+  await click('Preferences & tools');
+  await expect(page.locator('#hubMode')).toBeVisible();
  }finally{await fixture.close()}
 });
