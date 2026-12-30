@@ -243,31 +243,94 @@ body{background:#f7f3eb}.stage{position:relative;z-index:1}.wp-live{position:fix
 .alert-open:hover b,.alert-brief:hover b{text-decoration:underline}
 @media(max-width:1080px){.app .topbar .nav{overflow-x:auto}.app .topbar .navbtn{white-space:nowrap}.app .topbar{gap:7px;padding:0 10px}}
 @media(max-width:400px){.app .topbar .brand svg{display:none}.app .topbar .brand{font-size:18px}.app .topbar{gap:4px;padding:0 6px}.app .topbar .iconbtn{width:36px}}
-.hub-content{margin-top:16px;min-width:0}
-.hub-content .panel{min-width:0}
-.hub-short{margin-top:12px;flex-wrap:wrap}
-.hub-card{padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.hub-card p{margin:7px 0;white-space:pre-wrap}
-.hub-card .inline,.hub-content .inline{flex-wrap:wrap;margin:10px 0}
-.hub-card a{color:var(--accent);font-size:14px}
-.hub-grid,.hub-year{display:grid;gap:6px;margin:14px 0}
-.hub-year{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}
-.hub-month{grid-template-columns:repeat(7,minmax(0,1fr))}
-.hub-cell{padding:5px;min-width:0;border:1px solid var(--line);border-radius:10px}
-.hub-now{border:2px solid var(--accent)}
-.hub-date,.hub-event{display:block;width:100%;background:none;padding:7px 4px;border:0;text-align:left;color:var(--ink);font-size:13px}
-.hub-event{background:var(--soft);border-radius:6px;margin:3px 0;overflow-wrap:anywhere}
-.hub-month .hub-cell{min-height:84px}
-.hub-month .hub-event{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hub-short,.hub-content .inline{flex-wrap:wrap;gap:8px}
+.hub-short{margin-top:12px}
+.hub-content{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);min-width:0;align-items:start}
+.hub-content .panel,.hub-content .quickchoices button{min-width:0;overflow-wrap:anywhere}
+.hub-content button:focus-visible,.hub-tabs button:focus-visible,.hub-content select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hub-content small{display:block;color:var(--muted);margin-top:4px}
+.hub-tabs,.hub-segments,.hub-navigation,.hub-toolbar,.hub-between,.hub-end{display:flex;align-items:center;gap:8px}
+.hub-tabs{flex-wrap:wrap;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:18px;gap:3px}
+.hub-tabs button,.hub-segments button,.hub-navigation>button:not(.secondary),.hub-date,.hub-year button,.hub-event,.hub-finish{border:0;color:var(--ink);background:none;min-width:0;font-size:13px;font-weight:550}
+.hub-tabs button,.hub-segments button{flex:1;padding:11px 6px;border-radius:10px}
+.hub-tabs button:hover,.hub-navigation button:hover,.hub-event:hover,.hub-finish:hover,.hub-year button:hover,.hub-date:hover{background:var(--soft)}
+.hub-tabs button[aria-current],.hub-segments button[aria-pressed=true]{background:var(--accent);color:white}
+.hub-toolbar,.hub-between,.hub-end{justify-content:space-between;flex-wrap:wrap}
+.hub-segments{background:var(--panel);border-radius:13px;padding:3px;gap:2px;border:1px solid var(--line)}
+.hub-segments button{padding:9px 15px}
+.hub-toolbar select{width:auto;margin:0 0 0 auto;min-height:40px;max-width:100%;font-size:13px}
+.hub-layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(310px,1fr);align-items:start;gap:16px}
+.hub-compact,.hub-day{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.hub-navigation{gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.hub-navigation h2{margin:0;text-align:center;font-size:18px;flex:1}
+.hub-navigation>button:not(.secondary),.hub-finish{display:grid;place-items:center;width:36px;min-height:36px;border:1px solid var(--line);border-radius:10px}
+.hub-day .hub-navigation{background:var(--panel);border-radius:14px;padding:10px;margin-bottom:0}
+.hub-grid,.hub-year,.hub-cards{display:grid;gap:6px}
+.hub-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.hub-weekday{text-align:center;color:var(--muted);font-size:12px;font-weight:600;line-height:2}
+.hub-date{position:relative;display:flex;flex-direction:column;gap:4px;min-height:88px;text-align:left;padding:6px;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+.hub-date[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);background:var(--soft)}
+.hub-daynum,.hub-count,.hub-sum{border-radius:24px;display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
+.hub-daynum{width:25px;height:25px;font-weight:650}
+.hub-date[aria-current=date] .hub-daynum{background:var(--accent);color:white}
+.hub-count{position:absolute;top:8px;right:6px;font-size:11px;background:var(--soft);padding:2px 5px}
+.hub-sum{font-size:12px;background:var(--soft);padding:6px 10px}
+[data-hue]{--tone:var(--accent)}
+[data-hue=Meals]{--tone:#b56a29}
+[data-hue=Money]{--tone:#387899}
+[data-hue=Events]{--tone:#8058ac}
+[data-hue=Life]{--tone:#ac5065}
+.hub-preview{display:block;font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;border-left:3px solid var(--tone);padding-left:4px}
+.hub-marks{display:none;gap:3px}
+.hub-marks i{background:var(--tone);width:5px;height:5px;border-radius:50%}
+.hub-week .hub-marks{display:flex}
+.hub-week .hub-date{align-items:center;min-height:54px}
+.hub-content .hub-hint{margin:14px 0 0}
+.hub-period{margin-top:20px}
+.hub-period h3{font-size:12px;color:var(--muted);font-weight:650;letter-spacing:.05em;text-transform:uppercase;margin:0;border-bottom:1px solid var(--line);padding-bottom:7px}
+.hub-line,.hub-event{display:flex;align-items:center;gap:6px;min-width:0}
+.hub-line+.hub-line{border-top:1px solid var(--line)}
+.hub-event{flex:1;text-align:left;padding:13px 3px;border-radius:8px}
 .hub-event[draggable=true]{cursor:grab}
-.hub-grid button:hover{outline:1px solid var(--accent)}
+.hub-time{width:54px;flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.hub-detail{flex:1;min-width:0;overflow-wrap:anywhere;border-left:3px solid var(--tone);padding-left:10px}
+.hub-detail strong{font-weight:600;font-size:14px;line-height:1.4;white-space:normal}
+.hub-detail small{font-size:12px;font-weight:400}
+.hub-event svg{flex:none;width:15px;color:var(--muted)}
+.hub-finish{flex:none}
+.hub-end{margin-top:18px}
+.hub-year{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.hub-year button{border:1px solid var(--line);border-radius:14px;text-align:left;padding:16px}
+.hub-year strong{display:block;font-size:20px;margin-top:12px}
+.hub-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:14px;margin-top:16px}
+.hub-card{border:1px solid var(--line);padding:16px;border-radius:14px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;overflow-wrap:anywhere;min-width:0}
+.hub-card h3{font-size:18px;margin:6px 0 12px}
+.hub-tags{display:flex;flex-wrap:wrap;gap:6px}
+.hub-tags span{background:var(--soft);border-radius:8px;padding:5px 8px;font-size:12px}
+.hub-tags .hub-warn{background:#ffe6be;color:#78400a}
+.hub-card details{margin-top:12px}.hub-card summary{cursor:pointer}
+.hub-card p{white-space:pre-wrap}
+.hub-card a{color:var(--accent);font-size:14px}
+.hub-card .inline{padding-top:12px;border-top:1px solid var(--line)}
 .hub-content .panel>button:not(.primary):not(.secondary){display:flex;align-items:center;text-align:left;gap:12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:14px 0;width:100%}
 .hub-content .panel>button span{flex:1}
-.hub-content small{display:block;color:var(--muted);margin-top:4px}
-@media(max-width:680px){.hub-month{gap:2px}.hub-month .hub-cell{padding:1px;min-height:62px}.hub-month .hub-event{font-size:10px;padding:4px 1px}.hub-month small{font-size:10px}.hub-content .panel{padding:10px}.hub-month .hub-date{text-align:center}}
-.app .hub-tabs button{min-width:0;padding:10px 6px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
-.app .hub-tabs{gap:6px;grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
-.hub-content .quickchoices button{min-width:0;overflow-wrap:anywhere}
+@media(min-width:960px){.hub-split{grid-template-columns:repeat(2,minmax(0,1fr))}.hub-split>section:first-child{grid-row:span 2}}
+@media(max-width:1020px){.hub-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:850px){.hub-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.hub-tabs button{padding:9px 2px}}
+@media(max-width:680px){
+ .hub-content{gap:12px}.hub-content .panel{padding:12px}
+ .hub-tabs{margin-bottom:12px}.hub-tabs button{font-size:12px}
+ .hub-segments{flex:1 0 100%}.hub-toolbar select{margin:0;flex:1;min-width:0}
+ .hub-grid{gap:3px}.hub-date,.hub-week .hub-date{align-items:center;min-height:52px;padding:3px 0;gap:2px}
+ .hub-marks{display:flex}.hub-count{position:static;font-size:10px;line-height:1;padding:0;background:none;color:var(--muted)}
+ .hub-preview,.hub-content .hub-hint{display:none}
+ .hub-navigation{gap:4px;margin-bottom:10px}.hub-navigation h2{font-size:15px}
+ .hub-navigation .secondary{padding:9px 8px;font-size:12px}
+ .hub-content .panelhead{flex-wrap:wrap}
+ .hub-cards{grid-template-columns:minmax(0,1fr)}
+ .hub-year{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .hub-year button{padding:11px}.hub-year strong{font-size:16px}
+}
 </style></head><body><div class="preview" hidden style="display:none"><div class="title"><strong>PeshPlan · Daybook</strong><small>Daybook v4 · visual reporting & exercise modes</small></div><div class="inline"><div class="device"><button id="desktop" class="active">Desktop</button><button id="phone">Android</button></div><button class="reset" id="reset">Reset demo</button></div></div><div class="stage"><div id="app" class="app b" hidden></div><div id="dbGate" class="app b" style="display:grid;place-items:center"><section class="panel db-login"><h2>Opening Daybook…</h2><p class="small">Checking your sign-in.</p></section></div></div><div id="mobileNavDock" hidden></div><div id="notice" class="notice" role="status"></div><div id="modalback" class="modalback" hidden><div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div></div>
 <script src="./life-sync.js?v=1"></script><script>
 const $=id=>document.getElementById(id), icons={home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',fitness:'<path d="M6 5v14M18 5v14M3 8v8M21 8v8M6 12h12"/>',journal:'<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4M3 12h4M3 17h4M10 8h6M10 12h6"/>',chart:'<path d="M4 3v18h17M8 16v-5M13 16V6M18 16v-8"/>',spark:'<path d="m12 3 2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7z"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="m5 12 4 4L19 6"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',food:'<path d="M5 3v7a3 3 0 0 0 6 0V3M8 3v18M18 3c-3 3-4 7-3 10h3v8"/>',book:'<path d="M3 5h7a2 2 0 0 1 2 2v14a3 3 0 0 0-3-2H3zM21 5h-7a2 2 0 0 0-2 2v14a3 3 0 0 1 3-2h6z"/>',walk:'<circle cx="13" cy="4" r="2"/><path d="m7 21 4-7 3 7m-6-9 3-5 4 5h4m-8 2 1-7"/>',battery:'<rect x="3" y="6" width="16" height="12" rx="2"/><path d="M21 10v4M7 12h8"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',play:'<path d="m8 5 12 7-12 7z"/>',pause:'<path d="M9 5v14M15 5v14"/>',library:'<path d="M4 5v15M9 5v15M14 5v15M18 6l3 13"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="m12 2 2 3 4 1 3 4-2 3v4l-4 3-3-2-3 2-4-3v-4l-2-3 3-4 4-1z"/>'};function ic(n){return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]||icons.more}</svg>`}const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const dbDate=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};let today=dbDate();const dayDate=k=>new Date(k+'T12:00:00'),add=(k,n)=>{let d=dayDate(k);d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`},fmt=(k,o)=>dayDate(k).toLocaleDateString('en-GB',o),titleDate=k=>fmt(k,{weekday:'long',day:'numeric',month:'long'});let concept='b',range=7,reportMetric='time',page='today',selected=today,phone=false,secs=1500,running=false,tickHandle=null,days,chat=[];const initial=()=>({'2026-12-03':{energy:6,note:'A productive afternoon. Need to get outside a bit more.',items:[{id:11,name:'Read 20 pages',kind:'Activity',time:'19:00',mins:25,done:true}],goals:[{id:12,name:'Read 20 pages',done:true}]},[today]:{energy:7,note:'A good start to the day. Keep the evening free for a walk and reading.',items:[{id:1,name:'Morning workout',kind:'Exercise',time:'07:30',mins:35,done:true},{id:2,name:'Personal development',kind:'Focus',time:'09:00',mins:45,done:true},{id:3,name:'Lunch',kind:'Meal',time:'12:30',mins:0,done:true},{id:4,name:'Evening walk',kind:'Activity',time:'18:00',mins:20,done:false}],goals:[{id:5,name:'Morning workout',done:true},{id:6,name:'Read 20 pages',done:true},{id:7,name:'Personal development',done:true},{id:8,name:'Evening walk',done:false},{id:9,name:'Write daily reflection',done:false}]}});const baseInitial=initial;const outputExamples=[['Reading','Activity',25,20,'pages'],['Strength training','Exercise',35,48,'reps'],['Personal development','Focus',45,2,'tasks'],['Evening walk','Activity',30,2.5,'km']];function seed(){let x=baseInitial();for(let j=2;j<30;j++){let k=add(today,-j),a=outputExamples[j%4],b=outputExamples[(j+1)%4];if(j%6===0)continue;x[k]={energy:5+j%4,note:'',items:[{id:j*100+1,name:a[0],kind:a[1],time:'08:30',mins:a[2],output:a[3],unit:a[4],done:true},...(j%3===0?[{id:j*100+2,name:b[0],kind:b[1],time:'18:00',mins:b[2],output:b[3],unit:b[4],done:true}]:[])],goals:[{id:j*100+3,name:'Daily activity',done:true},{id:j*100+4,name:'Daily reflection',done:j%3!==0}]}}Object.assign(x[today].items[0],{output:48,unit:'reps'});Object.assign(x[today].items[1],{output:2,unit:'tasks'});return x}days={};function day(){return days[selected]||(days[selected]={energy:null,note:'',items:[],goals:[]})}const modules=[['today','Today','home'],['planning','Planning','calendar'],['focus','Focus','timer'],['fitness','Fitness','fitness'],['journal','Journal','journal'],['reports','Reports','chart'],['assistant','Assistant','spark']];function go(p){page=p;render()}function move(n){selected=add(selected,n);render()}function setDate(k){selected=k;render()}function setEnergy(v){day().energy=v;render();toast('Daily energy updated')}function toggleGoal(id){let g=day().goals.find(g=>g.id===id);if(g)g.done=!g.done;render()}function toggleItem(id){let g=day().items.find(g=>g.id===id);if(g)g.done=!g.done;render()}function toast(s){$('notice').textContent=s;$('notice').style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('notice').style.display='none',2400)}function header(){return `<header class="topbar"><div class="brand">${ic('calendar')}PeshPlan<span>.</span></div><nav class="nav" aria-label="Main navigation">${modules.map(([p,n])=>`<button class="navbtn ${page===p?'active':''}" onclick="go('${p}')">${concept==='c'&&p==='today'?'Overview':n}</button>`).join('')}</nav><button class="iconbtn" aria-label="More sections" onclick="go('more')">${ic('settings')}</button></header>`}function bottom(){return `<nav class="bottomnav" aria-label="Mobile navigation">${[['today','Today','home'],['planning','Plan','calendar'],['focus','Focus','timer'],['reports','Reports','chart'],['more','More','more']].map(([p,n,i])=>`<button class="${page===p||p==='more'&&!['today','planning','focus','reports'].includes(page)?'active':''}" onclick="go('${p}')">${ic(i)}${n}</button>`).join('')}</nav>`}function button(t,fn,i='plus',cls='primary'){return `<button class="${cls}" onclick="${fn}">${i?ic(i):''}${t}</button>`}function heading(t,sub='',action=''){return `<div class="heading"><div><div class="eyebrow">${page==='today'?'YOUR DAY':fmt(selected,{day:'numeric',month:'long',year:'numeric'})}</div><h1>${t}</h1>${sub?`<p class="subtitle">${sub}</p>`:''}</div>${action}</div>`}function week(){let dow=(dayDate(selected).getDay()+6)%7,start=add(selected,-dow);return `<div class="dateshell"><button class="iconbtn" aria-label="Previous week" onclick="move(-7)">${ic('left')}</button><div class="week">${Array.from({length:7},(_,i)=>{let k=add(start,i);return `<button class="datebtn ${k===selected?'selected':''}" onclick="setDate('${k}')" aria-label="${titleDate(k)}"><span>${fmt(k,{weekday:'short'})}</span><b>${dayDate(k).getDate()}</b><i style="visibility:${(days[k]||routines.some(r=>k>=r.start&&r.items.some(i=>i.weekdays.includes((dayDate(k).getDay()+6)%7))))?'visible':'hidden'}"></i></button>`}).join('')}</div><button class="iconbtn" aria-label="Next week" onclick="move(7)">${ic('right')}</button></div>`}function dateActions(){return `<div class="inline">${button('Today',"setDate(today)",'','secondary')}${button('New record',"openModal('add')")}</div>`}
@@ -1252,7 +1315,7 @@ homeB=function(){
 homeC=homeB;homeD=homeB;
 
 
-</script><script src="./life-finance.js?v=27"></script><script src="./life-nutrition.js?v=24"></script><script src="./life-assistant.js?v=21"></script><script src="./life-reminders.js?v=2"></script><script src="./life-hub.js?v=1"></script><script>
+</script><script src="./life-finance.js?v=27"></script><script src="./life-nutrition.js?v=24"></script><script src="./life-assistant.js?v=21"></script><script src="./life-reminders.js?v=2"></script><script src="./life-hub.js?v=2"></script><script>
 function lifeCloud(row){const d=row?.payload?.daybook;if(d==null)return d;const v=row.payload.lifePlanning;if(v!=null&&(typeof v!=='object'||Array.isArray(v)||lifeKeys.some(k=>v[k]!==undefined&&!Array.isArray(v[k]))))throw Error('Finance and recipe data format not recognised');if(row.payload.organiser!=null&&!Array.isArray(row.payload.organiser))throw Error('Life data format not recognised');return {...d,organiser:row.payload.organiser||[],lifePlanning:lifeNormalize(v)}}
 
 /* Unified three-pillar navigation; old modules remain available. */

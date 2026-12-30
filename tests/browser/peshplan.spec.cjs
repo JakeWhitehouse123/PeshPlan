@@ -458,3 +458,42 @@ test('Life options change the dashboard, export calendar events and pause remind
   await expect(page.locator('#journal-note')).toBeVisible();
  }finally{await fixture.close()}
 });
+
+test('busy Life dates keep each entry separate and views fit the viewport',async({page})=>{
+ const fixture=await openFixture();
+ try{
+  await signIn(page,fixture.url);
+  await page.evaluate(()=>{
+   selected='2028-02-29';
+   for(const [i,time] of ['19:00','08:30','','14:00','08:30','15:00'].entries()){
+    organiser.push({id:100+i,kind:'Calendar',type:'Appointment',date:selected,repeat:'Once',name:i===0?'VeryLongTitle'.repeat(9):'Booking '+i,time});
+   }
+   organiser.push({id:107,kind:'Home',name:'Home appointment',date:selected,repeat:'Once'});
+   hubGo('Calendar');
+  });
+  const agenda=page.locator('.hub-agenda'), entries=agenda.locator('.hub-event');
+  const fits=async()=>expect(await page.evaluate(()=>[...document.querySelectorAll('.hub-content,.hub-tabs,.hub-agenda,.hub-line,.hub-grid,.hub-card')].every(x=>x.scrollWidth<=x.clientWidth+2&&x.getBoundingClientRect().right<=innerWidth+2))).toBe(true);
+  await expect(entries).toHaveCount(7);
+  await expect(agenda.locator('.hub-period h3')).toHaveText(['Any time','Morning','Afternoon','Evening']);
+  await expect(agenda.locator('.hub-time')).toHaveText(['Anytime','Anytime','08:30','08:30','14:00','15:00','19:00']);
+  await fits();
+  await page.getByLabel('Filter calendar').selectOption('Events');
+  await expect(entries).toHaveCount(6);
+  const view=key=>page.locator('.hub-segments').getByText(key,{exact:true}).click();
+  await view('Week');
+  await expect(page.locator('.hub-date')).toHaveCount(7);
+  await page.locator('.hub-date').first().click();
+  await expect(entries).toHaveCount(0);
+  await page.locator('.hub-date').nth(1).click();
+  await expect(entries).toHaveCount(6);
+  await view('Day');
+  await fits();
+  await expect(page.locator('.hub-content')).toContainText('Booking 1');
+  await expect(page.locator('.hub-content').getByText('Booking 1',{exact:true})).toHaveCount(1);
+  await view('Year');
+  await expect(page.locator('.hub-year button')).toHaveCount(12);
+  await fits();
+  await page.locator('.hub-tabs').getByText('Home',{exact:true}).click();
+  await fits();
+ }finally{await fixture.close()}
+});
