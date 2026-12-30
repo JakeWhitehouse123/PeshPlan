@@ -259,3 +259,35 @@ test('recent foods, actual planned portions and missing calories share the exist
     await fixture.close();
   }
 });
+
+test('finance forecast and weekly shopping shortcuts work together', async ({ page }) => {
+  const fixture = await openFixture();
+  const action = name => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => { financeTab = 'overview'; go('finance'); });
+    await action('Cash forecast').click();
+    await page.locator('#includeBudgets').click();
+    await expect(page.locator('#includeBudgets')).toBeChecked();
+    await expect(page.getByText('Extra budget allowance')).toBeVisible();
+    const week = await page.evaluate(() => { nutritionTab = 'planner'; go('nutrition'); return lifeWeek()[0]; });
+    await action('Shopping list').click();
+    await action('Add item').click();
+    await page.locator('#shName').fill('Fixture shopping item');
+    const form = page.locator('form:has(#shName)');
+    await form.getByText('Save', { exact: true }).click();
+    const item = page.locator('.life-listrow').filter({ hasText: 'Fixture shopping item' });
+    await item.getByText('Edit', { exact: true }).click();
+    page.once('dialog', dialog => dialog.accept());
+    await form.getByText('Remove', { exact: true }).click();
+    await expect(item).toHaveCount(0);
+    await action('Meal planner').click();
+    await expect.poll(() => page.evaluate(() => [page, nutritionTab, lifeWeek()[0]])).toEqual(['nutrition', 'planner', week]);
+    await action('Shopping list').click();
+    await action('Record shopping expense').click();
+    await expect(page.locator('#ftCategory')).toHaveValue('Groceries');
+    expect(await page.evaluate(() => life.transactions.length)).toBe(0);
+  } finally {
+    await fixture.close();
+  }
+});
