@@ -291,3 +291,41 @@ test('finance forecast and weekly shopping shortcuts work together', async ({ pa
     await fixture.close();
   }
 });
+
+test('day shortcuts keep the chosen date and weekly review crosses month boundaries', async ({ page }) => {
+  const fixture = await openFixture();
+  try {
+    await signIn(page, fixture.url);
+    await page.evaluate(() => {
+      selected = '2028-02-01';
+      life.recurring.push({id:101, name:'Demo bill', kind:'expense', amount:500, category:'Other', frequency:'once', start:selected});
+      life.transactions.push({id:102, description:'Monday', date:'2028-01-31', kind:'expense', amount:600},
+        {id:103, description:'Previous week', date:'2028-01-30', kind:'expense', amount:1000},
+        {id:104, description:'Move', date:selected, kind:'transfer', amount:700});
+      go('today');
+    });
+    const summary = page.locator('.day-summary'), modal = page.locator('#modal');
+    await expect(summary).toContainText('1 to record');
+    await summary.getByText('Payments', { exact:true }).click();
+    await modal.getByRole('button', { name:'Record', exact:true }).click();
+    await expect(page.locator('#ftDate')).toHaveValue('2028-02-01');
+    await modal.getByText('Save', { exact:true }).click();
+    await expect(summary).toContainText('None due');
+    await summary.getByText('Meal plan', { exact:true }).click();
+    await expect.poll(() => page.evaluate(() => [page,nutritionTab])).toEqual(['nutrition','planner']);
+    await page.getByRole('button', { name:'Quick add', exact:true }).click();
+    await modal.getByText('Add expense', { exact:true }).click();
+    await expect(page.locator('#ftDate')).toHaveValue('2028-02-01');
+    await page.locator('#ftDescription').fill('Demo spend');
+    await page.locator('#ftAmount').fill('2.50');
+    await modal.getByText('Save', { exact:true }).click();
+    await page.evaluate(() => go('today'));
+    await summary.getByText('Weekly review').click();
+    await expect(modal).toContainText('£13.50 out');
+    await modal.getByText('Journal', { exact:true }).click();
+    await expect.poll(() => page.evaluate(() => [page,selected])).toEqual(['journal','2028-02-01']);
+    expect(await page.evaluate(() => life.transactions.length)).toBe(5);
+  } finally {
+    await fixture.close();
+  }
+});
