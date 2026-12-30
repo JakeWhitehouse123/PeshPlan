@@ -138,3 +138,21 @@ test('local fixture accepts only synthetic sign-in and rejects stale state write
   assert.equal((await update(state.revision))[0].revision, 2);
   assert.deepEqual(await update(state.revision), []);
 });
+
+test('cash forecast credits active goals and only reserves unused category limits', () => {
+  const results = evaluate(calculations(), `
+    life.accounts.push({ id: 'a', type: 'current', opening: 10000, start: '2028-01-01' },
+      { id: 'b', type: 'savings', opening: 0, start: '2028-01-01' });
+    life.moneyGoals.push({ kind: 'saving', monthlyContribution: 500, target: 1000, progress: 1000 },
+      { kind: 'saving', monthlyContribution: 1500, target: 3000, progress: 0 });
+    life.budgets.push({ category: 'Groceries', amount: 1000 });
+    life.recurring.push({ id: 'bill', category: 'Groceries', kind: 'expense', amount: 500, frequency: 'once', start: '2028-02-10' });
+    life.transactions.push({ kind: 'transfer', account: 'a', to: 'b', amount: 300, date: '2028-02-01' },
+      { kind: 'expense', category: 'Groceries', account: 'a', amount: 200, date: '2028-02-01' });
+    [false, true].map(include => {
+      const row = finForecast('2028-02-02', include)[0];
+      return [row.cash, row.budget, row.savings, row.available];
+    });
+  `);
+  assert.deepEqual(results, [[9300, 0, 1200, 7800], [9000, 300, 1200, 7500]]);
+});
